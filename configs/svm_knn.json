@@ -1,0 +1,19 @@
+{
+  "seed": 42,
+  "transform": {"mirror_left": true, "geometry": true, "handedness_flag": false},
+  "pilot": {"sizes": [1500, 3000, 6000], "max_seconds_per_model": 600, "predict_rows": 500},
+  "svm": {
+    "linear_C": [0.01, 0.1, 1.0, 10.0],
+    "rbf_C": [1.0, 10.0, 100.0],
+    "rbf_gamma": ["scale", 0.003, 0.03],
+    "linear_max_iter": 5000
+  },
+  "knn": {
+    "k": [3, 5, 7, 9, 11],
+    "weights": ["uniform", "distance"],
+    "metrics": ["euclidean", "manhattan"]
+  },
+  "scores": {"cv_folds": 5, "mapping_strength": 1.0, "min_correct_gesture_acceptance": 0.9,
+             "thresholds": [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]},
+  "selection": {"min_no_gesture_recall": 0.95, "macro_f1_tie": 0.003}
+}

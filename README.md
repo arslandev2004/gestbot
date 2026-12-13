@@ -191,6 +191,19 @@ python scripts/report_benchmark.py      # charts and report
 
 Outputs go to `artifacts/results/detection_benchmark/` (private: includes dataset photographs). Results are summarised in `docs/progress.md`.
 
+## Backend and web interface (Week 2)
+
+```powershell
+python backend/run.py                      # API on 127.0.0.1:8000, see backend/README.md
+cd frontend; npm ci; npm run dev           # interface on http://127.0.0.1:5173
+```
+
+The interface works without the backend, in a labelled simulation mode. See [docs/backend_architecture.md](docs/backend_architecture.md) and [docs/frontend_architecture.md](docs/frontend_architecture.md).
+
+The **Testing Lab** (`/lab`) has live, guided and dataset testing, manual robot actions and exportable results: [docs/testing_lab.md](docs/testing_lab.md).
+
+SVM and KNN were trained and compared with Random Forest E8 on validation data (E8 stays active): [docs/svm_knn_comparison.md](docs/svm_knn_comparison.md).
+
 ## Dataset
 
 HaGRID Sample 30K (384p), a subset of HaGRID v1. Full details, licence and citations: [docs/dataset.md](docs/dataset.md).
@@ -209,7 +222,7 @@ Category 1: Phases 1 to 3, and Phase 4 up to live classification. See [docs/prog
 
 - Validation accuracy of the provisional model is 97.47% on dataset images. The test set is unused and **live accuracy has not been measured**.
 - Live speed with hands has been below the 20 FPS target (about 14 FPS in the replay benchmark); MediaPipe is the main cost.
-- No robot control or web interface yet.
+- The web interface controls a virtual robot with gestures ([docs/robot_interaction.md](docs/robot_interaction.md)); it has not yet been tuned with real hands.
 - Tested target is Windows x64 only.
 - Environment verification does not run hand detection; use `scripts/verify_hand_landmarker.py` for that.
 - MediaPipe runs only inside the Windows sandbox; the first run copies Python and packages into it.

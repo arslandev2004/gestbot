@@ -24,6 +24,10 @@ MODULES = {
     "matplotlib": "matplotlib",
     "joblib": "joblib",
     "pytest": "pytest",
+    "fastapi": "fastapi",
+    "uvicorn": "uvicorn",
+    "websockets": "websockets",
+    "httpx2": "httpx2",
 }
 
 CONFLICTING_OPENCV = (

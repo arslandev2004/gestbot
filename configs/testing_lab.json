@@ -1,0 +1,6 @@
+{
+  "countdown_s": 3.0,
+  "gesture_record_s": 3.0,
+  "no_command_record_s": 10.0,
+  "results_folder": "artifacts/results/lab"
+}
