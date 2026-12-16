@@ -1,0 +1,101 @@
+"""Detected hands -> predictions -> safety stop -> events.
+
+The camera session calls `process_hands` once per frame from its own thread.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from app.api.websocket.manager import EventManager
+from app.core.logging import log
+from app.schemas.events import EventType
+from app.schemas.prediction import (ACCEPTED, Decision, FramePredictions, Prediction,
+                                    RecognitionState)
+from app.schemas.robot import ENGAGED
+from app.schemas.system import RecognitionStatus
+from app.services.command_service import CommandService
+from app.services.model_service import ModelService
+
+# gesturecontrol.models.recognizer.Recognition.status -> public state
+STATES = {"gesture": RecognitionState.RECOGNIZED, "no_gesture": RecognitionState.NO_GESTURE,
+          "uncertain": RecognitionState.UNCERTAIN, "invalid": RecognitionState.ERROR}
+
+
+def _area(hand) -> float:
+    points = getattr(hand, "landmarks", None)
+    if points is None:
+        return 0.0
+    return float((points[:, 0].max() - points[:, 0].min())
+                 * (points[:, 1].max() - points[:, 1].min()))
+
+
+def to_prediction(result, hand_id: int) -> Prediction:
+    state = STATES[result.status]
+    classified = state != RecognitionState.ERROR
+    reason = None if state in ACCEPTED else \
+        ("below_threshold" if classified else "invalid_landmarks")
+    return Prediction(
+        status=state, hand_id=hand_id, accepted=state in ACCEPTED, rejection_reason=reason,
+        label=result.label if classified else None, score=result.score if classified else None,
+        handedness=result.handedness if result.handedness in ("Left", "Right") else None)
+
+
+class RecognitionService:
+    def __init__(self, model: ModelService, commands: CommandService, events: EventManager,
+                 lab=None):
+        self.model, self.commands, self.events, self.lab = model, commands, events, lab
+        self._results: list = []  # the recognizer's own results for the latest frame
+        self.status = RecognitionStatus.INACTIVE  # set by the camera session
+        self.decision: Decision | None = None  # about the latest frame
+
+    def process_hands(self, hands: list | None, width: int, height: int,
+                      publish: bool = True, captured: float | None = None) -> list[Prediction]:
+        """`hands` is None when detection failed, and empty when there is no hand."""
+        self._results = []
+        if hands is None:
+            predictions = [Prediction(status=RecognitionState.NOT_DETECTED,
+                                      rejection_reason="detector_failed")]
+        elif not hands:
+            predictions = [Prediction(status=RecognitionState.NO_HAND,
+                                      rejection_reason="no_hand")]
+        else:
+            predictions = self._classify(hands, width, height)
+        if self.lab and self.lab.holds_gestures:
+            self.decision = self._record(hands, predictions, captured)
+        else:
+            self.decision = self.commands.process(predictions)  # act first, tell the clients after
+        if publish:
+            self.publish(predictions)
+        return predictions
+
+    def _record(self, hands, predictions: list[Prediction], captured) -> Decision:
+        """A guided test is open: the frame is recorded and does not drive the robot.
+        The Stop gesture still stops a robot that is doing something."""
+        if self.commands.robot.status().state in ENGAGED:
+            for prediction in predictions:
+                self.commands.handle(prediction)
+        order = range(len(self._results))
+        if hands and len(self._results) > 1:  # largest hand first, as in the plan
+            order = sorted(order, key=lambda i: -_area(hands[i]))
+        self.lab.observe([self._results[i] for i in order], predictions, captured)
+        return Decision(kind="neutral", message="Guided test: gestures do not drive Joint")
+
+    def publish(self, predictions: list[Prediction]) -> None:
+        self.events.publish(EventType.PREDICTION,
+                            FramePredictions(predictions=predictions, decision=self.decision).model_dump(mode="json"))
+
+    def _classify(self, hands: list, width: int, height: int) -> list[Prediction]:
+        try:
+            results = self.model.adapter().recognize(hands, width, height)
+            self._results = list(results)
+            return [to_prediction(result, index) for index, result in enumerate(results)]
+        except Exception:
+            log("recognition_failed", logging.ERROR, exc_info=True)
+            robot = self.commands.robot
+            if robot.status().state in ENGAGED:
+                robot.stop("recognition_failed")  # a failure halts, and never resumes
+            self.events.publish(EventType.ERROR, {"code": "RECOGNITION_FAILED",
+                                                  "message": "Recognition failed."})
+            return [Prediction(status=RecognitionState.ERROR,
+                               rejection_reason="recognition_failed")]

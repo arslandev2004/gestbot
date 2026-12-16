@@ -18,4 +18,9 @@ where = ["src"]
 # so capture Python's streams only.
 addopts = "-ra --strict-markers --capture=sys"
 markers = ["real_model: runs MediaPipe, so only inside the no-network sandbox"]
-testpaths = ["tests"]
+testpaths = ["tests", "backend/tests"]
+# The server package `app` lives in backend/, outside what the sandbox copies.
+pythonpath = ["backend"]
+
+[tool.pyright]
+extraPaths = ["src", "backend"]

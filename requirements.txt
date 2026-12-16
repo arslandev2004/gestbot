@@ -24,3 +24,11 @@ scikit-learn==1.9.1
 matplotlib==3.10.9
 joblib==1.5.3
 pytest==9.1.1
+
+# Backend (Week 2). Server only: MediaPipe's sandboxed worker never imports these.
+fastapi==0.167.0
+uvicorn==0.56.0
+# WebSocket support for uvicorn.
+websockets==17.4
+# Used by FastAPI's test client.
+httpx2==2.18.1

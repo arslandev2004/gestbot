@@ -294,3 +294,64 @@ The owner reviewed and approved the live implementation; Task 7 stays open for t
 - Saving was checked with simulated key presses (output outside the project, then deleted): the real script saves confirmed trials.
 - CPU confirmed from Windows and the registry: 11th Gen Intel Core i5-1135G7.
 - Background capture measured as a prototype only: about 13 to 20% more FPS; not implemented. Details in [model.md](model.md).
+
+## Week 2, Task 1: design foundation (2026-12-10)
+
+Design documents in [design/](design/README.md). The owner approved the decisions.
+
+## Week 2, Task 2: backend foundation (2026-12-10)
+
+Branch `weektwo`. Details: [backend/README.md](../backend/README.md), [backend_architecture.md](backend_architecture.md), [backend_api_contract.md](backend_api_contract.md), [backend_security.md](backend_security.md).
+
+- **Built:** FastAPI app in `backend/` with health, readiness, status, model info, robot stop and resume, the `/ws/events` WebSocket, token and origin checks, and an adapter to the unchanged E8 recognizer. No camera, no frontend.
+- **Smoke test on the real server:** E8 verified and loaded, ready about 3.4 s after launch, about 210 MB memory, status request median 2.5 ms (p95 3.5 ms, 200 requests), listening on 127.0.0.1 only, token absent from the log, clean shutdown. This is not recognition speed: no frames pass through the server yet.
+- **Open:** the one-frame rule for `stop_inverted`; the camera and sandbox connection; how the browser receives the token. **Pending the owner's review.**
+
+## Week 2, Task 3: React frontend foundation (2026-12-10)
+
+Branch `weektwo`. Details: [frontend_architecture.md](frontend_architecture.md), [frontend_components.md](frontend_components.md), [frontend_testing.md](frontend_testing.md).
+
+- **Built:** seven screens, responsive shell, light and dark themes, simulation mode in `frontend/`. Not connected to the backend; no camera.
+- **Checks:** type check, lint, 34 tests and build passed; browser audit of 96 page checks with no findings. Screen reader and manual keyboard testing not done.
+- **Open:** how the browser receives the backend token; `stop_inverted`; the camera session (planned as roadmap Task 3, still not built). **Pending the owner's review.**
+
+
+## Week 2, Task 4: camera and live recognition (2026-12-10)
+
+Branch `weektwo`. Details: [camera_integration.md](camera_integration.md).
+
+- **Built:** one-at-a-time camera session in the backend, `/ws/video` preview, token paste form and live mode in the web app, backend serves the built app.
+- **Measured:** about 30 FPS with the real webcam (hand presence not recorded) and 29 FPS on replayed validation images; predictions identical to direct E8 calls on 409 hand results.
+- **Open:** only the safety stop acts on the robot; owner's physical gesture check; `stop_inverted`. **Pending the owner's review.**
+
+## Week 2, Task 5: gesture control of Joint (2026-12-10)
+
+Branch `weektwo`. Details: [robot_interaction.md](robot_interaction.md).
+
+- **Built:** gesture mapping config, command engine (hold, cooldown, release, conflicts), full robot states with movement, rotation, speed, mute and idle timeout, animated Joint, Start and Pause buttons.
+- **Owner changes:** fist is now an emergency stop; two_up rotates; four speeds up; three resumes from pause.
+- **Open:** try with real hands and tune timings; one-frame rule for `stop_inverted`; whether fist should stop on one frame. **Pending the owner's review.**
+
+- **Same day, owner revision:** 18 gestures now do 18 different actions; only the Stop gesture and button stop the robot (Palm says hello, Fist pauses).
+
+## Week 2, Task 7: Testing Lab (2026-12-11)
+
+Branch `weektwo`. Details: [testing_lab.md](testing_lab.md).
+
+- **Built:** live, guided, dataset and manual modes, results with CSV and JSON export, an 18-action check. E8, the 0.80 threshold and the engine timings are unchanged; no training; the test set was not opened; no new dependency.
+- **Checks:** Python 483 passed, 4 skipped; frontend 57 passed; type check, lint, build; browser audit with no findings.
+- **Measured:** 36 validation images, 30 correct, 0 incorrect, 2 rejected, 4 missed. Replay through the real session: 5.4 FPS, p95 281 ms, with the processor throttled and loaded.
+- **Finding, not changed:** a held gesture repeats after 5 uncertain frames. A fix is recommended and awaits approval.
+- **Pending:** the owner's physical test (no live accuracy exists); supervisor and university approval for participants.
+
+## Week 2, Task 8: SVM and KNN training (2026-12-11)
+
+Full write-up: [docs/svm_knn_comparison.md](svm_knn_comparison.md). Validation only; sealed test untouched; E8 unchanged and still active (checksum verified before and after); nothing committed.
+
+- Training-only pilot, then a 33-candidate grid (4 linear SVM, 9 RBF SVM, 20 KNN) on the 96 E8 inputs with a training-fitted `StandardScaler`.
+- Best SVM (RBF, C=100, gamma=0.003): accuracy 0.9753, macro F1 0.9734, equal to E8 within the bootstrap interval; file 2.2 MB (E8 24.7 MB); median 4.2 ms (E8 8.2 ms).
+- Best KNN (K=3, distance, Manhattan): accuracy 0.9607, macro F1 0.9572, clearly below E8.
+- Confidence: E8's 0.80 does not transfer. Scores and thresholds were built from group-aware, training-only out-of-fold predictions. Both challengers separate right from wrong worse than E8 (score AUC 0.84 and 0.79 against 0.95); at about 93 % coverage wrong gesture commands were 53 (SVM), 73 (KNN) and 28 (E8).
+- Recommendation: keep E8; the SVM is a credible candidate but needs better confidence handling and the final held-out evaluation, which needs approval.
+- New: `models/svm_knn.py`, `scripts/pilot_svm_knn.py`, `scripts/run_svm_knn.py`, `configs/svm_knn.json`, `tests/test_svm_knn.py`. Models in `artifacts/models/svm_knn/` (private).
+- Task 7 items still open: physical guided test, re-arm decision, idle-machine speed re-measure, supervisor approval for participants.

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Gestro design preview (static mock-up)</title>
+<style>
+/* Gestro design tokens: the single source of truth for colour, type, space and motion.
+   Components use only these semantic names, never raw values. */
+
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --color-bg: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eceae5;
+  --color-stage: #e9e7e1;
+  --color-well: #0b100f;          /* camera well: dark in both themes */
+  --color-on-well: #e8eeec;
+
+  /* text */
+  --color-text: #17211f;
+  --color-text-muted: #4d5a57;
+
+  /* borders: -subtle is decoration only, -strong outlines controls (3:1) */
+  --color-border-subtle: #dcd9d1;
+  --color-border-strong: #737e7b;
+
+  /* brand */
+  --color-primary: #0b6e69;
+  --color-primary-hover: #095a56;
+  --color-primary-active: #074744;
+  --color-on-primary: #ffffff;
+  --color-primary-tint: #dcefec;
+  --color-secondary: #8f4d00;     /* amber ink: robot and thumb accent */
+  --color-secondary-fill: #f2a33a;
+  --color-on-secondary-fill: #231600;
+
+  /* status: always paired with an icon and a word */
+  --color-success: #17693a;
+  --color-warning: #7a5000;
+  --color-error: #ad231c;
+  --color-info: #2155a3;
+  --color-danger-fill: #b3261e;   /* emergency stop and destructive actions only */
+  --color-on-danger: #ffffff;
+  --color-focus: #1d5fd1;
+
+  /* type: system fonts only, no network requests */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* space: 4/8-point scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  --target-min: 2.75rem;          /* 44px; WCAG minimum is 24px */
+
+  --shadow-1: 0 1px 2px rgb(16 24 22 / 0.08);
+  --shadow-2: 0 8px 24px rgb(16 24 22 / 0.16);
+
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
+  --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-nav: 200;
+  --z-popover: 300;
+  --z-dialog: 400;
+  --z-toast: 500;
+
+  /* Breakpoints cannot be used inside @media as variables; keep these in step:
+     sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1440px */
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f1514;
+  --color-surface: #171f1e;
+  --color-surface-sunken: #0b100f;
+  --color-stage: #1c2625;
+  --color-text: #e8eeec;
+  --color-text-muted: #a3b1ae;
+  --color-border-subtle: #2b3634;
+  --color-border-strong: #72827f;
+  --color-primary: #56c6bd;
+  --color-primary-hover: #74d4cc;
+  --color-primary-active: #93e0da;
+  --color-on-primary: #04211f;
+  --color-primary-tint: #153533;
+  --color-secondary: #f2a33a;
+  --color-success: #63cf86;
+  --color-warning: #e8b450;
+  --color-error: #ff8f85;
+  --color-info: #8fb8fa;
+  --color-focus: #a5c8ff;
+  --color-danger-fill: #d6362c;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--color-bg);color:var(--color-text);font:var(--text-md)/var(--leading-normal) var(--font-sans)}
+h1,h2,h3{line-height:var(--leading-tight);font-weight:var(--weight-semibold);margin:0}
+h1{font-size:var(--text-xl)} h2{font-size:var(--text-lg)} h3{font-size:var(--text-md)}
+p{margin:0;max-width:68ch}
+a{color:var(--color-primary)}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--color-text-muted)} .small{font-size:var(--text-sm)} .label{font-size:var(--text-xs);color:var(--color-text-muted);font-weight:var(--weight-medium)}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:var(--space-2);top:-5rem;background:var(--color-surface);padding:var(--space-2);z-index:var(--z-toast)}
+.skip:focus{top:var(--space-2)}
+svg.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+nav.side{background:var(--color-surface);border-right:1px solid var(--color-border-subtle);padding:var(--space-4) var(--space-2);display:flex;flex-direction:column;gap:var(--space-1)}
+.brand{display:flex;align-items:center;gap:var(--space-2);font-weight:var(--weight-semibold);font-size:var(--text-lg);padding:0 var(--space-2) var(--space-4)}
+.brand svg{width:28px;height:28px;color:var(--color-primary);flex:none}
+nav.side a{display:flex;align-items:center;gap:var(--space-3);min-height:var(--target-min);padding:0 var(--space-3);border-radius:var(--radius-md);color:var(--color-text);text-decoration:none}
+nav.side a:hover{background:var(--color-surface-sunken)}
+nav.side a[aria-current="page"]{background:var(--color-primary-tint);font-weight:var(--weight-semibold)}
+header.top{position:sticky;top:0;z-index:var(--z-sticky);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-2) var(--space-6);background:var(--color-bg);border-bottom:1px solid var(--color-border-subtle)}
+header.top .grow{flex:1}
+main{padding:var(--space-6);display:grid;gap:var(--space-6);align-content:start;min-width:0}
+.notice{border-left:3px solid var(--color-info);padding:var(--space-1) var(--space-3);font-size:var(--text-sm)}
+
+button,select,input[type=text]{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--target-min);padding:0 var(--space-4);border-radius:var(--radius-md);border:1px solid var(--color-border-strong);background:var(--color-surface);font-weight:var(--weight-medium);color:var(--color-text);text-decoration:none;cursor:pointer;transition:background var(--duration-fast) var(--ease-standard)}
+.btn:hover,.btn.is-hover{background:var(--color-surface-sunken)}
+.btn:active,.btn.is-active{background:var(--color-primary-tint)}
+.btn.primary{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-on-primary)}
+.btn.primary:hover,.btn.primary.is-hover{background:var(--color-primary-hover)}
+.btn.primary:active,.btn.primary.is-active{background:var(--color-primary-active)}
+.btn.danger{background:var(--color-danger-fill);border-color:var(--color-danger-fill);color:var(--color-on-danger);font-weight:var(--weight-semibold)}
+.btn.danger:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.is-focus{outline:2px solid var(--color-focus);outline-offset:2px}
+.btn.icononly{width:var(--target-min);padding:0}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:var(--radius-full);animation:spin 800ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+select,input[type=text]{min-height:var(--target-min);padding:0 var(--space-3);border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface);max-width:100%}
+input[aria-invalid="true"]{border-color:var(--color-error);border-width:2px}
+
+.badge{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);font-weight:var(--weight-medium);padding:var(--space-1) var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-full);background:var(--color-surface)}
+.badge.ok{color:var(--color-success)} .badge.warn{color:var(--color-warning)} .badge.err{color:var(--color-error)} .badge.info{color:var(--color-info)} .badge.off{color:var(--color-text-muted)}
+
+.stage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.panel{border:1px solid var(--color-border-subtle);border-radius:var(--radius-lg);background:var(--color-surface);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.panel>h2,.panel>.head{padding:var(--space-3) var(--space-4);display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.well{position:relative;aspect-ratio:4/3;background:var(--color-well);color:var(--color-on-well);display:grid;place-items:center;text-align:center;width:100%}
+.well>svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.well .overlay{position:relative;padding:var(--space-4);display:grid;gap:var(--space-3);justify-items:center}
+.well .tag{position:absolute;left:var(--space-2);top:var(--space-2);font-size:var(--text-xs);background:rgb(0 0 0/.7);padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm)}
+.robot-area{position:relative;aspect-ratio:4/3;background:var(--color-stage)}
+.robot-area svg{position:absolute;left:5%;top:5%;width:90%;height:90%}
+.controls{display:flex;gap:var(--space-2);flex-wrap:wrap;padding:var(--space-3) var(--space-4);border-top:1px solid var(--color-border-subtle)}
+.readout{display:grid;grid-template-columns:1.2fr 1.6fr .7fr 1fr;gap:var(--space-4);padding:var(--space-4) 0;border-block:1px solid var(--color-border-subtle);align-items:end}
+.big{display:block;font-size:var(--text-2xl);font-weight:var(--weight-semibold);line-height:var(--leading-tight);min-height:2.5rem}
+.value{display:block;font-size:var(--text-lg);min-height:2.5rem}
+.meter{position:relative;height:8px;background:var(--color-surface-sunken);border:1px solid var(--color-border-strong);border-radius:var(--radius-full);margin-top:var(--space-1)}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--color-primary);border-radius:var(--radius-full);transition:width var(--duration-normal) var(--ease-standard)}
+.meter b{position:absolute;left:80%;top:-5px;bottom:-5px;width:2px;background:var(--color-text)}
+progress{accent-color:var(--color-primary);width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-6)}
+ol.history{list-style:none;margin:var(--space-2) 0 0;padding:0}
+ol.history li{display:flex;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--color-border-subtle);font-size:var(--text-sm)}
+.row{display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center}
+.stack{display:grid;gap:var(--space-3);min-width:0}
+table{border-collapse:collapse;width:100%;font-size:var(--text-sm)}
+caption{text-align:left;color:var(--color-text-muted);padding-bottom:var(--space-2)}
+th,td{text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border-subtle)}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.bar{display:block;height:10px;background:var(--color-primary);border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:var(--space-3)}
+.swatch span{display:block;height:3rem;border:1px solid var(--color-border-strong);border-radius:var(--radius-md)}
+.swatch code{font:var(--text-xs) var(--font-mono);overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--space-4)}
+.tile{border:1px dashed var(--color-border-strong);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-2);align-content:start;justify-items:start}
+.skel{height:12px;width:100%;background:var(--color-surface-sunken);border-radius:var(--radius-sm)}
+.wire{display:grid;gap:var(--space-2);grid-template-columns:1fr 1fr}
+.wire div{background:var(--color-surface-sunken);border-radius:var(--radius-sm);padding:var(--space-3);font-size:var(--text-xs);color:var(--color-text-muted)}
+.wire .full{grid-column:1/-1}
+[role=tablist]{display:flex;border-bottom:1px solid var(--color-border-subtle);flex-wrap:wrap}
+[role=tab]{background:none;border:0;border-bottom:3px solid transparent;min-height:var(--target-min);padding:0 var(--space-4);cursor:pointer}
+[role=tab][aria-selected=true]{border-color:var(--color-primary);font-weight:var(--weight-semibold)}
+[role=switch]{width:3rem;height:1.75rem;border-radius:var(--radius-full);border:1px solid var(--color-border-strong);background:var(--color-surface-sunken);position:relative;cursor:pointer}
+[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:1.25rem;height:1.25rem;border-radius:var(--radius-full);background:var(--color-border-strong);transition:transform var(--duration-normal) var(--ease-standard)}
+[role=switch][aria-checked=true]{background:var(--color-primary)}
+[role=switch][aria-checked=true]::after{background:var(--color-on-primary);transform:translateX(1.2rem)}
+.tip{position:relative;display:inline-block}
+.tip [role=tooltip]{display:none;position:absolute;bottom:calc(100% + 4px);left:0;white-space:nowrap;background:var(--color-text);color:var(--color-bg);padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);font-size:var(--text-xs);z-index:var(--z-popover)}
+.tip:hover [role=tooltip],.tip:focus-within [role=tooltip]{display:block}
+dialog{background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-2);padding:var(--space-6);max-width:min(28rem,92vw)}
+
+/* robot */
+.robot .body{fill:var(--color-surface);stroke:var(--color-text);stroke-width:3}
+.robot .visor{fill:var(--color-well)}
+.robot .eye{fill:none;stroke:#7fe3da;stroke-width:7;stroke-linecap:round}
+.robot .joint{fill:var(--color-secondary-fill);stroke:var(--color-text);stroke-width:2}
+.robot .limb{stroke:var(--color-text);stroke-width:7;stroke-linecap:round;fill:none}
+.robot[data-state=idle] .bob{animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.robot[data-state=stopped] .status{fill:var(--color-danger-fill)}
+
+.bottombar{display:none}
+.menu{display:none}
+@media (max-width:1279px) and (min-width:1024px){.shell{grid-template-columns:72px minmax(0,1fr)} nav.side a{justify-content:center} nav.side a span,.brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (max-width:1023px){
+ .shell{grid-template-columns:minmax(0,1fr)}
+ nav.side{display:none;position:fixed;inset:0 auto 0 0;width:16rem;z-index:var(--z-nav);box-shadow:var(--shadow-2);overflow-y:auto}
+ nav.side.open{display:flex}
+ .menu{display:inline-flex}
+ .readout{grid-template-columns:1fr 1fr}
+ .two{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:767px){
+ header.top{padding:var(--space-2) var(--space-3)}
+ header.top .stop-top,header.top .hide-sm{display:none}
+ main{padding:var(--space-4) var(--space-3) 6rem}
+ .stage-grid{grid-template-columns:minmax(0,1fr)}
+ .robot-area{aspect-ratio:16/9}
+ .bottombar{display:flex;gap:var(--space-2);position:fixed;inset:auto 0 0 0;z-index:var(--z-sticky);background:var(--color-surface);border-top:1px solid var(--color-border-strong);padding:var(--space-2) var(--space-3)}
+ .bottombar .btn{flex:1}
+ html{scroll-padding-bottom:6rem}
+ .stage-grid{display:contents}
+ [data-view=studio]>*,.stage-grid>*{order:5}
+ [data-view=studio]>.row{order:0} #camPanel{order:1} [data-view=studio]>.readout{order:2} #why{order:3} #robPanel{order:4}
+ #camPanel [data-set="stable"]{display:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="logo" viewBox="0 0 32 32"><path d="M24.5 8.5A11 11 0 1 0 27 17" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="M27 17h-8" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="18" cy="17" r="3.5" fill="currentColor"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol>
+ <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3z"/></symbol>
+ <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 10h14L14 9V3"/></symbol>
+ <symbol id="i-pad" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M3 20h18"/></symbol>
+ <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 013 0v6V4a1.5 1.5 0 013 0v7V6a1.5 1.5 0 013 0v8c0 4-2 7-6 7s-5-3-7-7a1.5 1.5 0 012.5-1.5z"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+ <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+ <symbol id="i-camoff" viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3zM3 3l18 18"/></symbol>
+</svg>
+
+<div class="shell">
+<nav class="side" id="nav" aria-label="Main">
+ <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg><span>Gestro</span></div>
+ <a href="#overview"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Overview</span></a>
+ <a href="#studio"><svg class="icon" aria-hidden="true"><use href="#i-cam"/></svg><span>Live Studio</span></a>
+ <a href="#lab"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg><span>Testing Lab</span></a>
+ <a href="#controls"><svg class="icon" aria-hidden="true"><use href="#i-pad"/></svg><span>Robot Controls</span></a>
+ <a href="#performance"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Model Performance</span></a>
+ <a href="#guide"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg><span>Gesture Guide</span></a>
+ <a href="#settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></a>
+ <a href="#system"><svg class="icon" aria-hidden="true"><use href="#logo"/></svg><span>Design system</span></a>
+</nav>
+
+<div style="min-width:0">
+<header class="top">
+ <button class="btn icononly menu" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+ <h1 id="title" tabindex="-1">Live Studio</h1>
+ <span class="grow"></span>
+ <span class="badge off" id="camBadge"><svg class="icon" aria-hidden="true"><use href="#i-camoff"/></svg><span>Camera off</span></span>
+ <button class="btn hide-sm" id="theme"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span id="themeText">Dark theme</span></button>
+ <button class="btn danger stop-top" data-stop aria-keyshortcuts="Control+."><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop robot</button>
+</header>
+
+<main id="main">
+<p class="notice">Static design mock-up. No camera, model or robot engine is connected; every changing value is <strong>illustrative</strong>.</p>
+
+<section data-view="studio" class="stack" aria-label="Live Studio">
+ <div class="row"><label for="state">Preview a state</label>
+  <select id="state">
+   <option value="off">Camera inactive</option><option value="starting">Starting / model loading</option><option value="unavailable">Camera unavailable</option><option value="disconnected">Backend disconnected</option><option value="nohand">No hand detected</option><option value="stable" selected>One hand, stable gesture</option><option value="two">Two hands, conflicting</option><option value="uncertain">Uncertain prediction</option><option value="paused">Paused</option><option value="stopped">Robot stopped</option>
+  </select></div>
+ <div class="stage-grid">
+  <section class="panel" id="camPanel" aria-labelledby="camH">
+   <h2 id="camH">Camera <span class="label">placeholder drawing, not video</span></h2>
+   <div class="well" id="well"></div>
+   <div class="controls"><button class="btn primary" data-set="stable">Start camera</button><button class="btn" data-set="paused">Pause</button><button class="btn" data-set="off">Stop camera</button></div>
+  </section>
+  <section class="panel" id="robPanel" aria-labelledby="robH">
+   <h2 id="robH">Robot <span class="label">concept art</span></h2>
+   <div class="robot-area" id="robot"></div>
+   <div class="controls"><span>State: <strong id="robotText"></strong></span><span style="flex:1"></span><span class="num">Speed 2 of 3</span><button class="btn" id="release" hidden data-set="stable">Release</button></div>
+  </section>
+ </div>
+ <div class="readout">
+  <div><span class="label">Gesture</span><span class="big" id="gesture"></span></div>
+  <div><span class="label">Model score (vote share, not a probability) · accept at 0.80</span><span class="value num" id="score"></span><div class="meter" role="meter" aria-label="Model score" aria-valuemin="0" aria-valuemax="1" id="meter"><i id="fill"></i><b></b></div></div>
+  <div><span class="label">Hand</span><span class="value" id="hand"></span></div>
+  <div><span class="label">Robot command</span><span class="value" id="command"></span></div>
+ </div>
+ <p id="why" class="muted"></p>
+ <div class="two">
+  <section><h2>Recent commands <span class="label">illustrative</span></h2>
+   <ol class="history"><li><span class="num muted">12:01:08</span><strong>Celebrate</strong><span class="muted">peace, right hand</span></li><li><span class="num muted">12:01:02</span><strong>Move forward</strong><span class="muted">one, right hand</span></li><li><span class="num muted">12:00:51</span><strong>Stop</strong><span class="muted">palm, left hand</span></li></ol></section>
+  <section><h2>Performance</h2>
+   <div class="row" style="gap:var(--space-8);margin-top:var(--space-3)"><div><span class="label">Frames per second</span><span class="value muted">not measured</span></div><div><span class="label">Latency</span><span class="value muted">not measured</span></div></div></section>
+ </div>
+</section>
+
+<section data-view="overview" class="stack" hidden>
+ <h2>Control a virtual robot with your hand</h2>
+ <div class="row"><a class="btn primary" href="#studio">Open Live Studio</a><a class="btn" href="#guide">Learn the gestures</a></div>
+ <div class="two"><section class="stack"><h3>System readiness</h3><p class="muted small">Filled from real checks. In this mock-up: not checked.</p><div class="row"><span class="badge off">Model: not checked</span><span class="badge off">Sandbox: not checked</span><span class="badge off">Camera: not checked</span></div></section>
+ <section class="stack"><h3>Model</h3><p>Random Forest: 100 trees, 96 features, 18 gestures plus no_gesture, rejection below 0.80.</p><p class="muted">Validation accuracy 97.47% on dataset images. Live accuracy has not been measured.</p></section></div>
+ <section class="stack"><h3>Getting started</h3><ol><li>Learn a few gestures.</li><li>Start the camera yourself.</li><li>Hold a gesture until the robot reacts.</li></ol></section>
+</section>
+
+<section data-view="lab" class="stack" hidden>
+ <div class="wire"><div class="full">Mode tabs: Live · Guided · Development data (not live) · Manual (simulated)</div><div style="min-height:12rem">Source: camera or landmark skeleton</div><div>Expected gesture · predicted gesture · result (correct, incorrect, rejected, missed) · robot action check</div><div class="full">Session statistics, trial-level and frame-level kept apart</div><div class="full">Trials table</div></div>
+</section>
+<section data-view="controls" class="stack" hidden>
+ <div class="wire"><div style="min-height:14rem">Robot stage and state</div><div>Movement: forward, turn left, turn right, pause, resume<br><br>Emotion: happy, disappointed, celebrate, dance<br><br>Functional: attention, confirm, mute, speed<br><br>Manual override switch</div><div class="full">Command history with source (manual or gesture)</div></div>
+</section>
+<section data-view="performance" class="stack" hidden>
+ <p class="muted">Source: validation set, 4,937 hands. These are not live results. Final test results are not yet produced.</p>
+ <div class="scroll"><table><caption>Model comparison</caption><thead><tr><th scope="col">Model</th><th scope="col" class="r">Accuracy</th><th scope="col" class="r">Macro F1</th></tr></thead><tbody class="num"><tr><th scope="row">Random Forest E8 (selected)</th><td class="r">97.47%</td><td class="r">97.25%</td></tr><tr><th scope="row">Random Forest baseline</th><td class="r">96.15%</td><td class="r">95.87%</td></tr><tr><th scope="row">SVM</th><td class="r muted">not trained</td><td class="r muted">not trained</td></tr><tr><th scope="row">KNN</th><td class="r muted">not trained</td><td class="r muted">not trained</td></tr></tbody></table></div>
+ <div class="scroll"><table><caption>Six weakest classes, E8, F1 score on validation (bar starts at zero)</caption><thead><tr><th scope="col">Gesture</th><th scope="col" style="width:55%">F1</th><th scope="col" class="r">Value</th></tr></thead><tbody class="num" id="f1"></tbody></table></div>
+</section>
+<section data-view="guide" class="stack" hidden>
+ <p class="muted">Illustrations will be original drawings. Approved actions, to be revisited after live testing.</p>
+ <div class="tiles" id="guide"></div>
+</section>
+<section data-view="settings" class="stack" hidden>
+ <div class="wire"><div>Camera: device, backend, mirror</div><div>Recognition: skeleton, stability time. Threshold 0.80 (fixed)</div><div>Appearance: System, Light, Dark</div><div>Accessibility: reduced motion, announcements</div><div>Sound: command sounds, volume</div><div>Privacy: what stays on this computer</div><div class="full">Diagnostics: model checksum, sandbox network test, FPS, versions</div></div>
+</section>
+
+<section data-view="system" class="stack" hidden>
+ <h2>Logo and robot</h2>
+ <div class="row" style="gap:var(--space-8)"><div class="brand" style="padding:0;font-size:var(--text-2xl)"><svg style="width:56px;height:56px" aria-hidden="true"><use href="#logo"/></svg><span>Gestro</span></div></div>
+ <div class="tiles" id="robots"></div>
+ <h2>Colour tokens</h2><div class="swatches" id="swatches"></div>
+ <h2>Type scale</h2>
+ <div class="stack"><div style="font-size:var(--text-2xl);font-weight:600">32 · Current gesture</div><div style="font-size:var(--text-xl);font-weight:600">24 · Page title</div><div style="font-size:var(--text-lg);font-weight:600">20 · Section heading</div><div>16 · Body text: hold your hand inside the frame.</div><div class="small">14 · Secondary text</div><div class="label">12 · Short label</div><div class="num">0123456789 · tabular numerals 11.11 · 88.88</div></div>
+ <h2>Buttons</h2>
+ <div class="scroll"><table><thead><tr><th scope="col">State</th><th scope="col">Primary</th><th scope="col">Secondary</th><th scope="col">Icon</th></tr></thead><tbody id="buttons"></tbody></table></div>
+ <p class="small muted">Hover, focus and active rows are drawn to show the look; try the real ones with mouse and keyboard.</p>
+ <h2>Form controls</h2>
+ <div class="row" style="align-items:flex-start;gap:var(--space-6)">
+  <label class="stack">Camera<select><option>Camera 0</option></select></label>
+  <label class="stack">Session name<input type="text" value="Demo"></label>
+  <div class="stack"><label for="bad">Stability time (ms)</label><input type="text" id="bad" value="-5" aria-invalid="true" aria-describedby="badMsg"><span id="badMsg" class="small" style="color:var(--color-error)">Error: enter a number from 100 to 2000.</span></div>
+  <div class="stack"><span id="swl">Show skeleton</span><button role="switch" aria-checked="true" aria-labelledby="swl" id="switch"></button></div>
+  <div class="stack"><span>Tooltip</span><span class="tip"><button class="btn icononly" aria-label="Privacy" aria-describedby="tip1"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></button><span role="tooltip" id="tip1">Frames stay on this computer</span></span></div>
+  <div class="stack"><span>Dialog</span><button class="btn" id="openDlg">Reset history</button></div>
+ </div>
+ <div role="tablist" aria-label="Example tabs"><button role="tab" aria-selected="true">Per class</button><button role="tab" aria-selected="false" tabindex="-1">Confusion matrix</button><button role="tab" aria-selected="false" tabindex="-1">Dataset</button></div>
+ <h2>Status indicators</h2>
+ <div class="row"><span class="badge ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Ready</span><span class="badge info"><span class="spin" aria-hidden="true"></span>Starting</span><span class="badge warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Uncertain</span><span class="badge err"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stopped</span><span class="badge off"><svg class="icon" aria-hidden="true"><use href="#i-camoff"/></svg>Camera off</span></div>
+ <h2>Empty, loading, error and success</h2>
+ <div class="tiles">
+  <div class="tile"><h3>No commands yet</h3><p class="small muted">Start the camera and hold a gesture.</p><a class="btn" href="#studio">Go to Live Studio</a></div>
+  <div class="tile" aria-busy="true"><h3>Loading results</h3><div class="skel"></div><div class="skel" style="width:70%"></div><progress max="3" value="2" aria-label="Step 2 of 3">2 of 3</progress><span class="small muted">Step 2 of 3: secure sandbox</span></div>
+  <div class="tile"><h3 style="color:var(--color-error)">Camera unavailable</h3><p class="small">Another application may be using it. Close it, then try again.</p><button class="btn">Try again</button></div>
+  <div class="tile"><h3 style="color:var(--color-success)">Settings saved</h3><p class="small muted">Applies from the next start.</p></div>
+ </div>
+</section>
+</main>
+</div>
+</div>
+
+<div class="bottombar"><button class="btn" data-set="stable">Start camera</button><button class="btn danger" data-stop><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop robot</button></div>
+<div class="sr" aria-live="polite" id="polite"></div>
+<div class="sr" role="alert" id="urgent"></div>
+<dialog id="dlg" aria-labelledby="dlgT"><form method="dialog" class="stack"><h2 id="dlgT">Reset history?</h2><p>The list of recent commands will be cleared.</p><div class="row"><button class="btn primary" value="ok">Reset</button><button class="btn" value="cancel" autofocus>Cancel</button></div></form></dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const eyes = {
+  idle:'<path class="eye" d="M78 78v10M122 78v10"/>', moving:'<path class="eye" d="M82 78v12M126 78v12"/>',
+  celebrate:'<path class="eye" d="M70 86l9-12 9 12M112 86l9-12 9 12"/>', disappointed:'<path class="eye" d="M70 82l18 7M130 82l-18 7"/>',
+  paused:'<path class="eye" d="M72 84h14M114 84h14"/>', stopped:'<path class="eye" d="M70 83h20M110 83h20"/>',
+  attention:'<circle class="eye" cx="79" cy="83" r="8"/><circle class="eye" cx="121" cy="83" r="8"/>'
+};
+const robotSvg = (state, label) => {
+  const up = state === "celebrate", antenna = state === "attention" ? 8 : 18;
+  return `<svg class="robot" data-state="${state}" viewBox="0 0 200 220" role="img" aria-label="Robot concept: ${label}"><g class="bob">
+  <path class="limb" d="M100 48V${antenna + 6}"/><circle class="joint" cx="100" cy="${antenna}" r="8"/>
+  <path class="limb" d="${up ? "M64 140L34 112 30 84M136 140l30-28 4-28" : "M64 140l-26 14-4 24M136 140l26 14 4 24"}"/>
+  <circle class="joint" cx="${up ? 34 : 38}" cy="${up ? 112 : 154}" r="6"/><circle class="joint" cx="${up ? 166 : 162}" cy="${up ? 112 : 154}" r="6"/>
+  <rect class="body" x="46" y="46" width="108" height="76" rx="30"/><rect class="visor" x="58" y="62" width="84" height="44" rx="20"/>${eyes[state]}
+  <path class="body" d="M66 128h68l-10 46H76z"/><circle class="joint status" cx="100" cy="148" r="8"/></g>
+  <rect class="body" x="52" y="180" width="96" height="30" rx="15"/><circle class="joint" cx="70" cy="195" r="9"/><circle class="joint" cx="130" cy="195" r="9"/></svg>`;
+};
+// A hand skeleton drawn by hand for this mock-up: not data, not a photograph.
+const pts = [[0,0],[-22,-12],[-38,-30],[-48,-46],[-56,-60],[-20,-60],[-28,-88],[-33,-106],[-37,-122],[0,-64],[2,-96],[3,-116],[4,-134],[18,-58],[18,-70],[12,-52],[10,-40],[32,-48],[30,-60],[24,-46],[20,-36]];
+const bones = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+const hand = (x, y, flip) => bones.map(([a,b]) => `<line x1="${x+flip*pts[a][0]}" y1="${y+pts[a][1]}" x2="${x+flip*pts[b][0]}" y2="${y+pts[b][1]}" stroke="#4fd06a" stroke-width="3"/>`).join("")
+  + pts.map((p,i) => `<circle cx="${x+flip*p[0]}" cy="${y+p[1]}" r="4" fill="${i>=1&&i<=4?"#f2a33a":"#fff"}"/>`).join("");
+const scene = hands => `<svg class="scene" viewBox="0 0 400 300" role="img" aria-label="Placeholder hand skeleton">${hands}</svg><span class="tag">Camera on · illustrative</span>`;
+const message = (icon, title, text, extra = "") => `<div class="overlay"><svg class="icon" aria-hidden="true"><use href="#${icon}"/></svg><strong>${title}</strong><span class="small">${text}</span>${extra}</div>`;
+// camera, robot, robot words, gesture, score, hand, command, explanation, camera badge, announcement
+const states = {
+  off: [message("i-camoff","Camera is off","Nothing is captured until you press Start."), "idle","Idle","—",null,"—","—","Press Start camera to begin.",0,"Camera off."],
+  starting: [message("i-cam","Starting","1 Model loaded · 2 Secure sandbox… · 3 Camera"), "idle","Idle","—",null,"—","—","This takes several seconds.",0,"Starting."],
+  unavailable: [message("i-alert","Camera unavailable","Close other apps that use the camera.",'<button class="btn">Try again</button>'), "idle","Idle","—",null,"—","—","No frames are being read.",0,"Camera unavailable."],
+  disconnected: [message("i-alert","Connection lost","Reconnecting to the local server…"), "stopped","Stopped","—",null,"—","—","The robot stays stopped until you release it.",0,"Connection lost. Robot stopped."],
+  nohand: [scene(""), "idle","Idle","No hand",null,"—","—","Hold your hand inside the frame.",1,"Camera on."],
+  stable: [scene(hand(200,240,1)), "celebrate","Celebrating","peace",0.93,"Right","Celebrate","Held long enough to count as stable.",1,"Peace recognised. Robot celebrating."],
+  two: [scene(hand(120,240,1)+hand(290,240,-1)), "idle","Idle","peace / fist",0.91,"Both","None","Two hands disagree. Show one command.",1,"Two hands show different commands. No action."],
+  uncertain: [scene(hand(200,240,1)), "idle","Idle","Uncertain",0.62,"Right","None","Best guess: peace. Below 0.80, so nothing happens.",1,""],
+  paused: [scene(hand(200,240,1)), "paused","Paused","—",null,"—","—","Recognition paused. The camera is still on.",1,"Paused."],
+  stopped: [scene(hand(200,240,1)), "stopped","Stopped","palm",0.97,"Right","Stop","Stopped. Only the Release button restarts the robot.",1,"Robot stopped."]
+};
+function show(name) {
+  const [camera, robot, words, gesture, score, side, command, why, on, say] = states[name];
+  $("state").value = name; $("well").innerHTML = camera; $("robot").innerHTML = robotSvg(robot, words);
+  $("robotText").textContent = words; $("gesture").textContent = gesture; $("hand").textContent = side;
+  $("command").textContent = command; $("why").textContent = why;
+  $("score").textContent = score === null ? "—" : score.toFixed(2);
+  $("fill").style.width = (score || 0) * 100 + "%";
+  $("meter").setAttribute("aria-valuenow", score || 0);
+  $("release").hidden = name !== "stopped" && name !== "disconnected";
+  $("camBadge").className = "badge " + (on ? "ok" : "off");
+  $("camBadge").innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${on ? "i-cam" : "i-camoff"}"/></svg><span>${on ? "Camera on (mock)" : "Camera off"}</span>`;
+  const urgent = robot === "stopped" || name === "unavailable";
+  $("urgent").textContent = urgent ? say : ""; $("polite").textContent = urgent ? "" : say;
+}
+const titles = {overview:"Overview",studio:"Live Studio",lab:"Testing Lab",controls:"Robot Controls",performance:"Model Performance",guide:"Gesture Guide",settings:"Settings",system:"Design system"};
+function route(focus) {
+  const view = titles[location.hash.slice(1)] ? location.hash.slice(1) : "studio";
+  document.querySelectorAll("[data-view]").forEach(s => s.hidden = s.dataset.view !== view);
+  document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + view ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  $("title").textContent = titles[view]; $("nav").classList.remove("open"); $("menu").setAttribute("aria-expanded","false");
+  if (focus) $("title").focus();
+}
+addEventListener("hashchange", () => route(true));
+document.querySelector(".skip").addEventListener("click", e => { e.preventDefault(); $("title").focus(); });
+$("state").addEventListener("change", e => show(e.target.value));
+document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => show(b.dataset.set)));
+document.querySelectorAll("[data-stop]").forEach(b => b.addEventListener("click", () => show("stopped")));
+addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === ".") { e.preventDefault(); show("stopped"); }
+  if (e.key === "Escape") { $("nav").classList.remove("open"); $("menu").setAttribute("aria-expanded","false"); }
+});
+$("menu").addEventListener("click", () => { const open = $("nav").classList.toggle("open"); $("menu").setAttribute("aria-expanded", open); if (open) $("nav").querySelector("a").focus(); });
+const isDark = () => document.documentElement.dataset.theme === "dark";
+function theme(dark) { document.documentElement.dataset.theme = dark ? "dark" : "light"; $("themeText").textContent = dark ? "Light theme" : "Dark theme"; swatches(); }
+$("theme").addEventListener("click", () => theme(!isDark()));
+$("switch").addEventListener("click", e => e.target.setAttribute("aria-checked", e.target.getAttribute("aria-checked") !== "true"));
+$("openDlg").addEventListener("click", () => $("dlg").showModal());
+const tabs = [...document.querySelectorAll("[role=tab]")];
+const pick = t => tabs.forEach(x => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
+tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t)); t.addEventListener("keydown", e => { const d = {ArrowRight:1,ArrowLeft:-1}[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); } }); });
+function swatches() {
+  const css = getComputedStyle(document.documentElement);
+  $("swatches").innerHTML = ["bg","surface","surface-sunken","stage","text","text-muted","border-strong","primary","primary-tint","secondary","secondary-fill","success","warning","error","info","danger-fill","focus"]
+    .map(n => `<div class="swatch"><span style="background:var(--color-${n})"></span><code>--color-${n}<br>${css.getPropertyValue("--color-" + n).trim()}</code></div>`).join("");
+}
+$("buttons").innerHTML = [["Default",""],["Hover","is-hover"],["Focus-visible","is-focus"],["Active","is-active"],["Disabled","off"],["Loading","busy"]].map(([name, cls]) => {
+  const attr = cls === "off" ? "disabled" : cls === "busy" ? 'aria-busy="true"' : "", spin = cls === "busy" ? '<span class="spin" aria-hidden="true"></span>' : "";
+  const extra = cls.startsWith("is-") ? cls : "";
+  return `<tr><th scope="row">${name}</th><td><button class="btn primary ${extra}" ${attr}>${spin}${cls === "busy" ? "Starting" : "Start"}</button></td><td><button class="btn ${extra}" ${attr}>${spin}Pause</button></td><td><button class="btn icononly ${extra}" aria-label="Settings, ${name}" ${attr}>${spin || '<svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>'}</button></td></tr>`;
+}).join("");
+$("robots").innerHTML = [["idle","Idle"],["moving","Moving"],["celebrate","Celebrating"],["disappointed","Disappointed"],["attention","Attention"],["paused","Paused"],["stopped","Stopped"]]
+  .map(([s, l]) => `<figure class="tile" style="margin:0;justify-items:center">${robotSvg(s, l).replace("<svg ", '<svg width="140" height="154" ')}<figcaption>${l}</figcaption></figure>`).join("");
+$("f1").innerHTML = [["three",94.5],["one",94.7],["four",95.4],["peace",95.7],["like",96.2],["mute",96.2]].map(([g, v]) => `<tr><th scope="row">${g}</th><td><span class="bar" style="width:${v}%" aria-hidden="true"></span></td><td class="r">${v.toFixed(1)}%</td></tr>`).join("");
+$("guide").innerHTML = [["stop, palm, stop_inverted","Stop"],["fist","Pause"],["ok","Confirm, resume"],["one","Move forward"],["two_up","Turn right"],["four","Turn left"],["three","Speed up"],["three2","Slow down"],["like","Happy"],["dislike","Disappointed"],["peace","Celebrate"],["rock","Dance"],["call","Attention"],["mute","Mute"],["peace_inverted","Reserved"],["two_up_inverted","Reserved"]]
+  .map(([g, a]) => `<div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg><h3>${g}</h3><span class="small muted">${a}</span></div>`).join("");
+const query = new URLSearchParams(location.search);
+theme(query.get("theme") ? query.get("theme") === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+show(query.get("state") in states ? query.get("state") : "stable");
+route(false);
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+/* Gestro design tokens: the single source of truth for colour, type, space and motion.
+   Components use only these semantic names, never raw values. */
+
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --color-bg: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eceae5;
+  --color-stage: #e9e7e1;
+  --color-well: #0b100f;          /* camera well: dark in both themes */
+  --color-on-well: #e8eeec;
+
+  /* text */
+  --color-text: #17211f;
+  --color-text-muted: #4d5a57;
+
+  /* borders: -subtle is decoration only, -strong outlines controls (3:1) */
+  --color-border-subtle: #dcd9d1;
+  --color-border-strong: #737e7b;
+
+  /* brand */
+  --color-primary: #0b6e69;
+  --color-primary-hover: #095a56;
+  --color-primary-active: #074744;
+  --color-on-primary: #ffffff;
+  --color-primary-tint: #dcefec;
+  --color-secondary: #8f4d00;     /* amber ink: robot and thumb accent */
+  --color-secondary-fill: #f2a33a;
+  --color-on-secondary-fill: #231600;
+
+  /* status: always paired with an icon and a word */
+  --color-success: #17693a;
+  --color-warning: #7a5000;
+  --color-error: #ad231c;
+  --color-info: #2155a3;
+  --color-danger-fill: #b3261e;   /* emergency stop and destructive actions only */
+  --color-on-danger: #ffffff;
+  --color-focus: #1d5fd1;
+
+  /* type: system fonts only, no network requests */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* space: 4/8-point scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  --target-min: 2.75rem;          /* 44px; WCAG minimum is 24px */
+
+  --shadow-1: 0 1px 2px rgb(16 24 22 / 0.08);
+  --shadow-2: 0 8px 24px rgb(16 24 22 / 0.16);
+
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
+  --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-nav: 200;
+  --z-popover: 300;
+  --z-dialog: 400;
+  --z-toast: 500;
+
+  /* Breakpoints cannot be used inside @media as variables; keep these in step:
+     sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1440px */
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f1514;
+  --color-surface: #171f1e;
+  --color-surface-sunken: #0b100f;
+  --color-stage: #1c2625;
+  --color-text: #e8eeec;
+  --color-text-muted: #a3b1ae;
+  --color-border-subtle: #2b3634;
+  --color-border-strong: #72827f;
+  --color-primary: #56c6bd;
+  --color-primary-hover: #74d4cc;
+  --color-primary-active: #93e0da;
+  --color-on-primary: #04211f;
+  --color-primary-tint: #153533;
+  --color-secondary: #f2a33a;
+  --color-success: #63cf86;
+  --color-warning: #e8b450;
+  --color-error: #ff8f85;
+  --color-info: #8fb8fa;
+  --color-focus: #a5c8ff;
+  --color-danger-fill: #d6362c;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
