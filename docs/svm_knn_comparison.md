@@ -1,6 +1,6 @@
 # Week 2, Task 8: SVM and KNN training and comparison with Random Forest E8
 
-Status: finished on branch `weektwo`, **nothing committed**. E8 (`random_forest_exp_e8_v1`,
+Status: finished. E8 (`random_forest_exp_e8_v1`,
 SHA-256 `b3aeb35b…c44b7`) is unchanged and remains the active model; its checksum was verified
 before and after the run. The sealed test partition was not opened (the runner calls
 `splits.block_sealed_test()` first and only `load_partition("train"/"validation")` is used).

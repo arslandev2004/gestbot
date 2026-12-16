@@ -32,10 +32,8 @@ Run everything in PowerShell, from the project folder.
 ```powershell
 git clone https://github.com/thenewapple2004-netizen/gestbot
 cd gestbot
-git switch weektwo
 ```
 
-The web app is on the `weektwo` branch until it is merged into `main`.
 
 **2. Set up Python**
 
