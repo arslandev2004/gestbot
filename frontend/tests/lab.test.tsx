@@ -60,7 +60,7 @@ afterEach(async () => {
 
 async function open(mode: string, connected = true) {
   if (connected) {
-    await backend.connect("t".repeat(40));
+    await backend.connect();
     act(() => linkStore.set({ state: "connected", error: null }));
   }
   const router = createMemoryRouter(routes, { initialEntries: [`/lab?mode=${mode}`] });

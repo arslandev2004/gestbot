@@ -1,7 +1,7 @@
 /* Live mode: the backend's camera, results and measurements. The browser never
    opens the camera itself; it only shows the frames the backend sends. */
-import { Camera, CameraOff, KeyRound, LogOut, Square } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Camera, CameraOff, LogOut, Plug, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Facts } from "../../components/ui/Facts";
 import { Panel } from "../../components/ui/Panel";
@@ -57,30 +57,14 @@ export function CameraButtons({ className }: { className?: string }) {
 
 export function ConnectPanel() {
   const link = useStore(linkStore);
-  const [token, setToken] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!token.trim()) return;
-    void backend.connect(token);
-    setToken(""); // the field does not keep it
-  }
   return (
     <Panel title="Connect the camera" aside={<StatusBadge tone="off">Not connected</StatusBadge>}>
       <p className="mb-3 text-sm">
-        Start the backend with <code className="font-mono">python backend/run.py</code>, then paste the
-        access token it prints. It is kept only until this page is closed or reloaded.
+        Start the backend with <code className="font-mono">python backend/run.py</code>, then press Connect.
       </p>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">
-          Access token
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)}
-            autoComplete="off" spellCheck={false}
-            className="min-h-11 w-full min-w-48 rounded-md border border-edge bg-surface px-3 font-mono" />
-        </label>
-        <Button type="submit" variant="primary" disabled={!token.trim() || link.state === "connecting"}>
-          <KeyRound aria-hidden /> {link.state === "connecting" ? "Connecting" : "Connect"}
-        </Button>
-      </form>
+      <Button variant="primary" disabled={link.state === "connecting"} onClick={() => void backend.connect()}>
+        <Plug aria-hidden /> {link.state === "connecting" ? "Connecting" : "Connect"}
+      </Button>
       {link.error && <p role="alert" className="mt-3 text-sm text-error">{link.error}</p>}
     </Panel>
   );

@@ -54,7 +54,7 @@ export function Component() {
           <li>This page never opens your camera. Only the Python backend does, after your click.</li>
           <li>Nothing is uploaded. No analytics, remote fonts or third-party scripts are used.</li>
           <li>Only the theme, motion, announcement and skeleton choices are saved in this browser.</li>
-          <li>History and the access token live in memory and are gone when you reload.</li>
+          <li>History lives in memory and is gone when you reload.</li>
           <li>MediaPipe runs only in a sandbox without network access.</li>
         </ul>
         <div className="mt-4">

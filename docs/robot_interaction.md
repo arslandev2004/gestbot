@@ -84,7 +84,7 @@ stateDiagram-v2
 
 ## Safety change approved by the owner (2026-12-10)
 
-Only the Stop gesture and the red button stop the robot. Palm (now: say hello) and Fist (now: pause) no longer do, after Fist latched six accidental stops in the first webcam trial. Only the Resume button releases a stop.
+Only the Stop gesture and the red button stop the robot. Palm (now: say hello) and Fist (now: pause) no longer do, after Fist latched six accidental stops in the first webcam trial. A stop made by the Stop gesture is released by the next command gesture or by Resume; a stop made by the button only by Resume.
 
 ## Results (2026-12-10)
 

@@ -1,8 +1,6 @@
 """Start the backend on this computer only.
 
     python backend/run.py
-
-Without GESTRO_API_TOKEN a new token is made for this run and printed once.
 """
 
 from __future__ import annotations
@@ -22,8 +20,6 @@ def main() -> int:
         print(f"Configuration error: {error}", file=sys.stderr)
         return 2
     app = create_app(settings)
-    if settings.token_generated:  # printed, deliberately not logged
-        print(f"Access token for this run: {settings.api_token.get_secret_value()}", flush=True)
     uvicorn.run(app, host=settings.host, port=settings.port,
                 access_log=False,        # it would record query strings
                 proxy_headers=False,     # never trust forwarded addresses

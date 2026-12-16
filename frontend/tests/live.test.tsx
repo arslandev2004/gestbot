@@ -9,8 +9,6 @@ import { backend } from "../src/lib/backend/client";
 import { initialRobot, linkStore, predictionHistoryStore, robotStore } from "../src/lib/stores/stores";
 import type { Prediction, ServerEvent, SessionStatus, SystemStatus } from "../src/types/api";
 
-const TOKEN = "secret-token-" + "z".repeat(30);
-
 class FakeSocket {
   static all: FakeSocket[] = [];
   static readonly OPEN = 1;
@@ -46,20 +44,18 @@ const prediction = (label: string, more: Partial<Prediction> = {}): Prediction =
   handedness: "Left", hand_id: 0, accepted: true, rejection_reason: null, ...more,
 });
 
-const requests: { url: string; method: string; headers: Record<string, string> }[] = [];
+const requests: { url: string; method: string }[] = [];
 
 beforeEach(() => {
   FakeSocket.all = [];
   requests.length = 0;
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-    const headers = init.headers as Record<string, string>;
-    requests.push({ url, method: init.method ?? "GET", headers });
-    const ok = headers.Authorization === `Bearer ${TOKEN}`;
+    requests.push({ url, method: init.method ?? "GET" });
     const body = url.endsWith("/robot/stop")
       ? { state: "stopped", latched: true, reason: "stop_button", revision: 1, updated_at: "now", changed: true }
-      : ok ? {} : { error: { code: "AUTHENTICATION_FAILED" } };
-    return new Response(JSON.stringify(body), { status: ok ? 200 : 401 });
+      : {};
+    return new Response(JSON.stringify(body), { status: 200 });
   }));
 });
 
@@ -75,24 +71,24 @@ async function open() {
   return userEvent.setup();
 }
 
-async function connect(user: ReturnType<typeof userEvent.setup>, token = TOKEN) {
-  await user.type(screen.getByLabelText("Access token"), token);
+async function connect(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Connect" }));
 }
 
 describe("live mode", () => {
-  it("refuses a wrong token and stays in simulation mode", async () => {
+  it("stays in simulation mode when the backend is not running", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("refused"); }));
     const user = await open();
-    await connect(user, "wrong-token");
-    expect(await screen.findByText("That token was not accepted.")).toBeTruthy();
+    await connect(user);
+    expect(await screen.findByText("The backend did not answer. Is it running?")).toBeTruthy();
     expect(events()).toHaveLength(0);
     expect(screen.getByText("Simulation mode")).toBeTruthy();
   });
 
-  it("keeps the token out of addresses and storage, and shows live results", async () => {
+  it("connects without a token and shows live results", async () => {
     const user = await open();
     await connect(user);
-    expect(events()[0]?.sent).toEqual([JSON.stringify({ type: "auth", token: TOKEN })]);
+    expect(events()[0]?.sent).toEqual([]);
     push("system.status", system("running"));
     push("recognition.prediction", { predictions: [prediction("like"), prediction("peace", { prediction_id: "2", handedness: "Right" })] });
     push("performance.metrics", { fps: 14.2, inference_ms: 31.5, processing_ms: 40, latency_ms: 55,
@@ -102,8 +98,6 @@ describe("live mode", () => {
     expect(screen.getAllByText("31.5 ms").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     expect(screen.queryByText("Simulated input")).toBeNull();
-    expect(JSON.stringify([localStorage, sessionStorage, location.href, requests.map((r) => r.url),
-      FakeSocket.all.map((s) => s.url), document.body.innerHTML])).not.toContain(TOKEN);
   });
 
   it("adds history only when the result changes", async () => {
@@ -129,13 +123,13 @@ describe("live mode", () => {
     expect(screen.getAllByText("Camera state unknown").length).toBeGreaterThan(0);
   });
 
-  it("forgets a token the backend no longer accepts", async () => {
+  it("goes back to simulation when the backend refuses the connection", async () => {
     const user = await open();
     await connect(user);
     push("system.status", system("off"));
     act(() => events()[0]?.onclose?.({ code: 1008 }));
     expect(linkStore.get().state).toBe("off");
-    expect(screen.getByText(/no longer valid/)).toBeTruthy();
+    expect(screen.getByText(/refused the connection/)).toBeTruthy();
   });
 
   it("explains what the backend decided and sends button commands to it", async () => {

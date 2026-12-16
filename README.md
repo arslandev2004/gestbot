@@ -87,7 +87,7 @@ python backend/run.py
 
 1. Open http://127.0.0.1:8000.
 2. Go to **Live Studio**.
-3. Paste the access token printed in the terminal. It is new on every run.
+3. Press **Connect**.
 4. Start the camera and show your hand.
 
 Press `Ctrl+C` in the terminal to stop.

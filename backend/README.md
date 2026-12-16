@@ -11,15 +11,13 @@ A FastAPI server on `127.0.0.1` that loads the recognition model, holds the virt
 .\.venv\Scripts\python.exe backend\run.py
 ```
 
-It prints an access token for this run. In a second PowerShell window:
+There is no access token. In a second PowerShell window:
 
 ```powershell
-$token = "paste-the-token-here"
-$auth = @{ Authorization = "Bearer $token" }
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/system/status -Headers $auth
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/robot/stop -Method Post -Headers $auth
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/robot/resume -Method Post -Headers $auth
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/system/status
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/robot/stop -Method Post
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/robot/resume -Method Post
 ```
 
 Stop the server with Ctrl+C.
@@ -28,7 +26,6 @@ Stop the server with Ctrl+C.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `GESTRO_API_TOKEN` | random each run | at least 32 characters |
 | `GESTRO_PORT` | 8000 | |
 | `GESTRO_HOST` | 127.0.0.1 | no other value is accepted |
 | `GESTRO_ALLOWED_ORIGINS` | none | extra local origins, comma separated, for example `http://localhost:5173` |
@@ -36,7 +33,7 @@ Stop the server with Ctrl+C.
 | `GESTRO_WS_QUEUE_SIZE` | 32 | events waiting per client |
 | `GESTRO_WS_MAX_CLIENTS` | 8 | |
 
-Do not put the token in a file that Git tracks. There is no `.env` loading.
+There is no `.env` loading.
 
 ## The model
 

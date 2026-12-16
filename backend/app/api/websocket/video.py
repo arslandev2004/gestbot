@@ -1,6 +1,6 @@
 """/ws/video: the preview, one JPEG per request.
 
-After the same first-message authentication as /ws/events, the client sends
+The client sends
 {"type": "next"} and gets one binary frame, the newest there is, or
 {"type": "idle"} when there is none. A slow browser therefore gets fewer frames;
 nothing ever queues up.
@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.api.websocket.events import MAX_MESSAGE, authenticate
-from app.core.logging import log
+from app.api.websocket.events import MAX_MESSAGE
 from app.dependencies import Services
 
 router = APIRouter()
@@ -33,10 +31,6 @@ async def video_socket(websocket: WebSocket) -> None:
         return
     services.video_clients += 1
     try:
-        if not await authenticate(websocket, services):
-            log("authentication_failed", logging.WARNING, channel="video")
-            await websocket.close(code=1008)
-            return
         sent, last = 0, 0.0
         while True:
             text = await websocket.receive_text()

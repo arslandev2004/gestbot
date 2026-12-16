@@ -62,10 +62,6 @@ class SessionActive(AppError):
     message = "A camera session is already running."
 
 
-class AuthenticationFailed(AppError):
-    code, status, message = "AUTHENTICATION_FAILED", 401, "A valid access token is required."
-
-
 HTTP_CODES = {404: ("NOT_FOUND", "There is no such resource."),
               405: ("METHOD_NOT_ALLOWED", "That method is not allowed here.")}
 
@@ -73,14 +69,13 @@ HTTP_CODES = {404: ("NOT_FOUND", "There is no such resource."),
 def error_response(status: int, code: str, message: str, details: dict | None = None,
                    headers: dict | None = None) -> JSONResponse:
     body = ErrorResponse(error=ErrorBody(code=code, message=message, details=details))
-    return JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
+    return JSONResponse(body.model_dump(mode="json"), status_code=status)
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def application_error(request: Request, error: AppError):
-        headers = {"WWW-Authenticate": "Bearer"} if error.status == 401 else None
-        return error_response(error.status, error.code, error.message, error.details, headers)
+        return error_response(error.status, error.code, error.message, error.details)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException):

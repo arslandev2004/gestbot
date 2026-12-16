@@ -1,23 +1,16 @@
 """/ws/events: server-to-client events.
 
-A browser cannot add headers to a WebSocket, and a token in the URL ends up in
-history and logs. So the client connects, then sends
-{"type": "auth", "token": "..."} as its first message. Nothing is sent before
-that. Robot commands go through REST, never through this socket, so a stop does
-not wait behind queued events.
+The snapshot is sent as soon as a client connects. Robot commands go through
+REST, never through this socket, so a stop does not wait behind queued events.
 """
 
 from __future__ import annotations
 
-import asyncio
-import json
-import logging
 
 import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.logging import log
-from app.core.security import token_matches
 from app.dependencies import Services
 from app.schemas.events import EventType
 from app.services.system_service import system_status
@@ -35,17 +28,6 @@ def snapshot(services: Services) -> list[tuple[EventType, dict]]:
     ]
 
 
-async def authenticate(websocket: WebSocket, services: Services) -> bool:
-    try:
-        text = await asyncio.wait_for(websocket.receive_text(),
-                                      services.settings.ws_auth_timeout_s)
-        message = json.loads(text) if len(text) <= MAX_MESSAGE else None
-    except (TimeoutError, ValueError, KeyError):  # silent, not JSON, or binary
-        return False
-    return (isinstance(message, dict) and message.get("type") == "auth"
-            and token_matches(services.settings, message.get("token")))
-
-
 async def read_until_closed(websocket: WebSocket) -> None:
     """Client messages carry nothing yet; reading them is how a disconnect is seen."""
     while True:
@@ -58,20 +40,6 @@ async def events_socket(websocket: WebSocket) -> None:
     services: Services = websocket.app.state.services
     manager = services.events
     await websocket.accept()  # Host and Origin were already checked by the middleware
-    if services.pending_sockets >= manager.max_clients or manager.full:
-        await websocket.close(code=1013)
-        return
-    services.pending_sockets += 1
-    try:
-        accepted = await authenticate(websocket, services)
-    except WebSocketDisconnect:
-        return
-    finally:
-        services.pending_sockets -= 1
-    if not accepted:
-        log("authentication_failed", logging.WARNING, channel="websocket")
-        await websocket.close(code=1008)
-        return
     if manager.full:
         await websocket.close(code=1013)
         return

@@ -14,14 +14,17 @@ export function StopButton({ className }: { className?: string }) {
   );
 }
 
-/* Appears only while stopped: the one way to release the stop. */
+/* Appears only while stopped. A gesture stop can also be released by a gesture. */
 export function ReleaseNotice() {
   const latched = useStore(robotStore, (r) => r.latched);
+  const byGesture = useStore(robotStore, (r) => r.state === "stopped" && r.reason.startsWith("gesture:"));
   const { resume } = useRobotActions();
   if (!latched) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-danger px-4 py-3">
-      <p className="font-medium text-error">Stopped. Gestures cannot release this.</p>
+      <p className="font-medium text-error">
+        {byGesture ? "Stopped. Show another gesture to continue." : "Stopped. Gestures cannot release this."}
+      </p>
       <Button variant="primary" onClick={resume}><Play aria-hidden /> Resume robot</Button>
     </div>
   );

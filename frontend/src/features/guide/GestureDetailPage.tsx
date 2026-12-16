@@ -33,7 +33,7 @@ export function Component() {
           {gesture.command === "stop" && (
             <p className="text-sm">
               {SAFETY_STOP.has(gesture.label) && "One accepted frame stops the robot. "}
-              Only the Resume button releases a stop.
+              Show another command gesture, or press Resume, to continue.
             </p>
           )}
           <div><ButtonLink to={`/studio?gesture=${gesture.label}`} variant="primary">

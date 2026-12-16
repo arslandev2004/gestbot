@@ -30,7 +30,6 @@ class Services:
     lab: LabService
     dataset: DatasetService
     video_clients: int = 0
-    pending_sockets: int = 0  # connected but not yet authenticated
 
 
 def build_services(settings: Settings, model: ModelService | None = None) -> Services:

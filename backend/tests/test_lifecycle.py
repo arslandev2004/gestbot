@@ -9,7 +9,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from app.services.model_service import ModelService
-from backend.tests.conftest import FakeRecognizer, authenticate, connect, make_client
+from backend.tests.conftest import FakeRecognizer, read_snapshot, connect, make_client
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 E8 = REPOSITORY / "artifacts/models/experiments/random_forest_exp_e8_v1.joblib"
@@ -25,7 +25,7 @@ def test_the_model_loads_at_startup_not_at_creation():
 
 def test_shutdown_closes_sockets():
     with make_client() as client, connect(client) as socket:
-        authenticate(socket)
+        read_snapshot(socket)
         client.portal.call(client.app.state.services.events.close_all)
         with pytest.raises(WebSocketDisconnect) as closed:
             socket.receive_json()
@@ -61,9 +61,9 @@ def test_the_real_model_starts_without_mediapipe_or_camera():
     result = probe("""
 from fastapi.testclient import TestClient
 from app.core.config import Settings
-app = create_app(Settings(api_token="p" * 40))
+app = create_app(Settings())
 with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 1)) as client:
-    info = client.get("/api/v1/model/info", headers={"Authorization": "Bearer " + "p" * 40}).json()
+    info = client.get("/api/v1/model/info").json()
 info["mediapipe"] = "mediapipe" in sys.modules
 print(json.dumps(info))
 """)

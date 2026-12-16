@@ -1,6 +1,5 @@
 /* The real backend: REST for commands, /ws/events for results, /ws/video for the
-   preview. The access token lives only in this object, so it is gone when the
-   page is reloaded. It is never stored, logged or put in an address. */
+   preview. */
 import type { RobotCommandResult, ServerEvent, SessionStatus } from "../../types/api";
 import type { RobotCommand } from "../gestures";
 import { createEventApplier } from "../realtime/applyEvent";
@@ -26,7 +25,7 @@ export class BackendError extends Error {
 
 export class BackendClient implements GestroClient {
   readonly mode = "backend";
-  private token: string | null = null;
+  private linked = false;
   private socket: WebSocket | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private attempts = 0;
@@ -44,10 +43,10 @@ export class BackendClient implements GestroClient {
     return this.request<Result>(`/lab${path}`, method, body);
   }
 
-  /* An export file. The token travels in a header, so a plain link cannot be used. */
+  /* An export file. */
   async labFile(path: string): Promise<Blob> {
     const response = await fetch(`${base()}/api/v1/lab${path}`, {
-      headers: { Authorization: `Bearer ${this.token}` }, cache: "no-store",
+      cache: "no-store",
       signal: AbortSignal.timeout(35_000),
     }).catch(() => null);
     if (!response?.ok) throw new BackendError(response?.status ?? 0, "EXPORT", "The export failed.");
@@ -59,8 +58,7 @@ export class BackendClient implements GestroClient {
     try {
       response = await fetch(`${base()}/api/v1${path}`, {
         method,
-        headers: { Authorization: `Bearer ${this.token}`,
-          ...(body ? { "Content-Type": "application/json" } : {}) },
+        headers: body ? { "Content-Type": "application/json" } : {},
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(35_000),
         cache: "no-store",
@@ -71,40 +69,37 @@ export class BackendClient implements GestroClient {
     const data: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
-      if (response.status === 401) {
-        throw new BackendError(401, "AUTHENTICATION_FAILED", "That token was not accepted.");
-      }
       throw new BackendError(response.status, error?.code ?? "ERROR",
         error?.message ?? `The request failed (${response.status}).`);
     }
     return data as Result;
   }
 
-  async connect(token: string): Promise<boolean> {
+  async connect(): Promise<boolean> {
     this.close();
-    this.token = token.trim();
     linkStore.set({ state: "connecting", error: null });
     try {
-      await this.request("/system/status"); // a wrong token fails here, with a clear reason
+      await this.request("/system/status"); // fails here, with a clear reason, if it is not running
     } catch (error) {
       this.end((error as Error).message);
       return false;
     }
+    this.linked = true;
     resetStores(); // nothing simulated is carried into the live view
     linkStore.set({ state: "connecting", error: null });
     this.openEvents();
     return true;
   }
 
-  /* Forget the token and go back to simulation mode. */
+  /* Go back to simulation mode. */
   async disconnect(): Promise<void> {
-    if (this.token) await this.stopCamera().catch(() => undefined);
+    if (this.linked) await this.stopCamera().catch(() => undefined);
     this.end(null);
   }
 
   private end(error: string | null): void {
     this.close();
-    this.token = null;
+    this.linked = false;
     resetStores();
     linkStore.set({ state: "off", error });
   }
@@ -120,7 +115,6 @@ export class BackendClient implements GestroClient {
     const apply = createEventApplier({ onlyChanges: true }); // sequence numbers restart per server run
     const socket = new WebSocket(socketUrl("/ws/events"));
     this.socket = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token: this.token }));
     socket.onmessage = (message) => {
       if (socket !== this.socket) return;
       const event = JSON.parse(String(message.data)) as ServerEvent;
@@ -137,7 +131,7 @@ export class BackendClient implements GestroClient {
       if (socket !== this.socket) return; // closed on purpose
       this.socket = null;
       if (closed.code === 1008) {
-        this.end("The token is no longer valid. A restarted backend prints a new one.");
+        this.end("The backend refused the connection.");
         return;
       }
       this.lost();
@@ -196,10 +190,7 @@ export class BackendClient implements GestroClient {
     };
     const open = () => {
       socket = new WebSocket(socketUrl("/ws/video"));
-      socket.onopen = () => {
-        socket.send(JSON.stringify({ type: "auth", token: this.token }));
-        next();
-      };
+      socket.onopen = next;
       socket.onmessage = (message) => {
         if (typeof message.data === "string") {
           void show(null);

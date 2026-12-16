@@ -7,7 +7,7 @@ from app.adapters.recognizer_adapter import load_e8_adapter
 from app.core.exceptions import ModelUnavailable, ModelVerificationFailed
 from app.schemas.system import ModelStatus
 from app.services.model_service import ModelService
-from backend.tests.conftest import AUTH, FakeRecognizer, make_client
+from backend.tests.conftest import FakeRecognizer, make_client
 from gesturecontrol.features import normalization as nz
 from gesturecontrol.features.synthetic import as_landmarks, hand as synthetic_hand
 from gesturecontrol.models import experiments as ex
@@ -95,7 +95,7 @@ def test_the_model_is_loaded_once():
 
 
 def test_info_shows_safe_facts_only(client):
-    response = client.get("/api/v1/model/info", headers=AUTH)
+    response = client.get("/api/v1/model/info")
     info = response.json()
     assert (info["status"], info["verification"]) == ("loaded", "verified")
     assert (info["trees"], info["input_features"], info["class_count"], info["threshold"]) == \
@@ -110,7 +110,7 @@ def test_info_after_failed_verification():
         raise ModelVerificationFailed()
 
     with make_client(ModelService(bad)) as client:
-        info = client.get("/api/v1/model/info", headers=AUTH).json()
+        info = client.get("/api/v1/model/info").json()
         assert (info["status"], info["verification"], info["name"]) == \
             (ModelStatus.VERIFICATION_FAILED, "failed", None)
         with pytest.raises(ModelVerificationFailed):

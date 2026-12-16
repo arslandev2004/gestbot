@@ -20,7 +20,7 @@ function Preview() {
       <div className="grid justify-items-center gap-2 p-4 text-center">
         <CameraOff className="size-8" aria-hidden />
         <p className="font-semibold">No camera connected</p>
-        <p className="text-sm">Connect with the access token above, or start a simulation to try the screen.</p>
+        <p className="text-sm">Connect the camera above, or start a simulation to try the screen.</p>
       </div>
     );
   }

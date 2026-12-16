@@ -10,15 +10,11 @@ The server controls the (virtual) robot and later the camera. It listens only on
 | Reject non-loopback client addresses | a mistake in how the server is launched |
 | `Host` must be `127.0.0.1:PORT` or `localhost:PORT` | DNS rebinding (a web site whose name is re-pointed to this computer) |
 | `Origin`, when present, must be allowed; required for WebSocket | other web pages sending commands |
-| Bearer token on everything except health and ready | other programs and pages that do not know the secret |
 | CORS lists exact origins, never `*` | other pages reading answers |
 
-## The token
+## No access token
 
-- Random each run (32 random bytes), or `GESTRO_API_TOKEN`. Printed to the console once when random; never logged.
-- Compared in constant time.
-- REST: `Authorization` header. WebSocket: the first message, never the address, because addresses end up in history and logs.
-- It does not expire while the server runs. Restart to replace it.
+The access token was removed at the owner's request. **Any program running on this computer can connect**, and so can start the camera, see the preview and command the robot. Other web pages are still refused by the `Host` and `Origin` checks.
 
 ## Logs and errors
 
@@ -37,8 +33,8 @@ Unchanged. This server does not import or run MediaPipe, and no sandbox policy w
 
 ## Not covered
 
-- Another program running as the same user can read the console or the process memory.
+- Other programs running on this computer: nothing stops them connecting.
 - No TLS: traffic stays on the loopback interface.
-- No rate limiting. Guessing a random 256-bit token is not practical.
+- No rate limiting.
 - A model file is a pickle. It is loaded only after its checksum matches the one in `configs/live_recognition.json`; whoever can edit that file and the model can run code.
 - No independent security review has been done.

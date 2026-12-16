@@ -35,12 +35,19 @@ describe("application", () => {
     }
   });
 
+  it.each(["/robot", "/performance", "/guide", "/guide/peace"])("shows Coming soon at %s", async (path) => {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByRole("heading", { name: "Coming soon" })).toBeTruthy();
+  });
+
   it("shows a message for an unknown address and an unknown gesture", async () => {
     await open("/nowhere", "Page not found");
     expect(screen.getByRole("link", { name: "Back to Overview" })).toBeTruthy();
   });
 
-  it("stops with Ctrl+. and releases only with Resume", async () => {
+  // Skipped while the page is hidden (see app/router.tsx).
+  it.skip("stops with Ctrl+. and releases only with Resume", async () => {
     const { user } = await open("/robot", "Robot Controls");
     await user.click(screen.getByRole("button", { name: /go forward/i }));
     expect(screen.getByTestId("robot-state").textContent).toBe("Moving forward");
@@ -62,7 +69,7 @@ describe("application", () => {
     await user.selectOptions(screen.getByLabelText("Gesture"), "stop");
     await user.click(send);
     expect(robotStore.get().state).toBe("stopped");
-    expect(screen.getByText("Stopped. Gestures cannot release this.")).toBeTruthy();
+    expect(screen.getAllByText("Stopped. Show another gesture to continue.").length).toBeGreaterThan(0);
   });
 
   it("records a lab trial and asks before clearing", async () => {
@@ -78,7 +85,8 @@ describe("application", () => {
     expect(screen.getByRole("tab", { name: "Live test" })).toBeTruthy();
   });
 
-  it("filters the gesture guide and opens a gesture", async () => {
+  // Skipped while the page is hidden (see app/router.tsx).
+  it.skip("filters the gesture guide and opens a gesture", async () => {
     const { user } = await open("/guide", "Gesture Guide");
     expect(screen.getByText("19 of 19 shown")).toBeTruthy();
     await user.type(screen.getByRole("searchbox"), "turn");

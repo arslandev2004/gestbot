@@ -1,45 +1,27 @@
 """Who may talk to the server.
 
 Listening on 127.0.0.1 keeps other computers out, but any web page open in this
-computer's browser can still send requests to it. So three more checks:
+computer's browser can still send requests to it. So two more checks:
 
 1. the Host header must name this server (stops DNS rebinding),
-2. an Origin header, when present, must be ours (stops other web pages),
-3. every protected request must carry the secret token.
+2. an Origin header, when present, must be ours (stops other web pages).
+
+There is no access token: any program running on this computer may connect.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import logging
-import secrets
 import time
 
-from fastapi import Depends, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings
-from app.core.exceptions import AuthenticationFailed, error_response
+from app.core.exceptions import error_response
 from app.core.logging import log
 
-bearer = HTTPBearer(auto_error=False, description="The access token printed at startup")
 SECURITY_HEADERS = ((b"x-content-type-options", b"nosniff"), (b"cache-control", b"no-store"),
                     (b"x-frame-options", b"DENY"), (b"referrer-policy", b"no-referrer"))
-
-
-def token_matches(settings: Settings, candidate: object) -> bool:
-    if not isinstance(candidate, str):
-        return False
-    return secrets.compare_digest(candidate.encode(),
-                                  settings.api_token.get_secret_value().encode())
-
-
-def require_token(request: Request,
-                  credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
-    settings: Settings = request.app.state.services.settings
-    if credentials is None or not token_matches(settings, credentials.credentials):
-        log("authentication_failed", logging.WARNING, channel="http", path=request.url.path)
-        raise AuthenticationFailed()
 
 
 def _is_loopback(address: str) -> bool:

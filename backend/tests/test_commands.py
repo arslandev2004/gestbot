@@ -9,7 +9,6 @@ from app.core.behaviour import CONFIG, load_behaviour
 from app.schemas.prediction import Prediction
 from app.services.command_service import CommandService
 from app.services.robot_state_service import RobotStateService
-from backend.tests.conftest import AUTH
 
 FRAME = 1 / 30
 MAPPING = {
@@ -189,17 +188,23 @@ def test_two_hands():
 
 
 @pytest.mark.parametrize("label", ["stop"])
-def test_instant_stops_take_one_frame_and_only_resume_releases(label):
+def test_instant_stops_take_one_frame_and_the_next_gesture_releases(label):
     rig = Rig()
     rig.show(seen("one"))
     assert rig.show(seen(label), seconds=FRAME)[0].kind == "stop"
     assert rig.state == "stopped"
     rig.wait(30)  # the idle timeout never releases a stop
-    for gesture in MAPPING:
-        rig.show(seen(gesture))
-        rig.wait(2)
-        assert rig.state == "stopped", gesture
-    assert not rig.robot.perform("start")
+    assert rig.state == "stopped"
+    rig.show(seen("rock"), seconds=2)
+    assert rig.state == "dancing"
+
+
+def test_a_stop_button_is_not_released_by_a_gesture():
+    rig = Rig()
+    rig.show(seen("stop"), seconds=FRAME)
+    rig.robot.stop("stop_button")  # pressed after the gesture stop
+    rig.show(seen("rock"), seconds=2)
+    assert rig.state == "stopped"
     rig.robot.resume()
     assert rig.state == "idle"
 
@@ -253,11 +258,10 @@ def test_a_config_cannot_weaken_the_stop(tmp_path):
 
 def test_command_endpoint(client):
     url = "/api/v1/robot/command"
-    assert client.post(url, json={"command": "forward"}).status_code == 401
-    assert client.post(url, json={"command": "fly"}, headers=AUTH).status_code == 422
-    body = client.post(url, json={"command": "forward"}, headers=AUTH).json()
+    assert client.post(url, json={"command": "fly"}).status_code == 422
+    body = client.post(url, json={"command": "forward"}).json()
     assert body["changed"] and body["state"] == "moving" and body["position"] == {"x": 1, "y": 0}
-    client.post("/api/v1/robot/stop", headers=AUTH)
-    body = client.post(url, json={"command": "dance"}, headers=AUTH).json()
+    client.post("/api/v1/robot/stop")
+    body = client.post(url, json={"command": "dance"}).json()
     assert not body["changed"] and body["state"] == "stopped"
     assert "Resume" in body["last_action"]["message"]

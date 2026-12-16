@@ -18,7 +18,7 @@ from app.schemas.lab import GuidedSetup
 from app.services import dataset_service, lab_metrics
 from app.services.lab_service import LabService, build_trials
 from app.services.model_service import ModelService
-from backend.tests.conftest import AUTH, FakeRecognizer, FakeResult, make_client
+from backend.tests.conftest import FakeRecognizer, FakeResult, make_client
 
 BASE = "/api/v1/lab"
 FRAME = 1 / 30
@@ -227,30 +227,21 @@ def test_participants_are_codes_and_exclusions_need_a_reason(tmp_path):
     with make_client() as client:
         client.app.state.services.lab.folder = tmp_path
         body = {"participant": "Jane Doe", "purpose": "development"}
-        assert client.post(f"{BASE}/guided", json=body, headers=AUTH).status_code == 422
+        assert client.post(f"{BASE}/guided", json=body).status_code == 422
         body["participant"] = "P01"
-        assert client.post(f"{BASE}/guided", json={**body, "gestures": ["no_gesture"]},
-                           headers=AUTH).status_code == 422
-        assert client.post(f"{BASE}/guided/confirm", json={"performed": False},
-                           headers=AUTH).status_code == 422
-        assert client.post(f"{BASE}/guided", json=body, headers=AUTH).json()["total"] == 36
-        assert client.post(f"{BASE}/guided", json=body, headers=AUTH).status_code == 409
+        assert client.post(f"{BASE}/guided", json={**body, "gestures": ["no_gesture"]}).status_code == 422
+        assert client.post(f"{BASE}/guided/confirm", json={"performed": False}).status_code == 422
+        assert client.post(f"{BASE}/guided", json=body).json()["total"] == 36
+        assert client.post(f"{BASE}/guided", json=body).status_code == 409
         # no camera session, so no trial
-        assert client.post(f"{BASE}/guided/trial", headers=AUTH).status_code == 503
-
-
-def test_every_lab_route_needs_the_token(client):
-    for method, path in (("get", "/guided"), ("post", "/guided"), ("get", "/results"),
-                         ("get", "/export"), ("get", "/dataset"), ("post", "/dataset/run"),
-                         ("get", "/verification"), ("post", "/guided/end")):
-        assert getattr(client, method)(BASE + path).status_code == 401, path
+        assert client.post(f"{BASE}/guided/trial").status_code == 503
 
 
 def test_a_guided_session_holds_gestures_but_not_the_safety_stop(tmp_path):
     with make_client(ModelService(lambda: FakeRecognizer([hand("one")]))) as client:
         services = client.app.state.services
         services.lab.folder = tmp_path
-        client.post(f"{BASE}/guided", headers=AUTH,
+        client.post(f"{BASE}/guided",
                     json={"participant": "P01", "purpose": "development"})
         for _ in range(60):
             services.recognition.process_hands([object()], 640, 480)
@@ -261,7 +252,7 @@ def test_a_guided_session_holds_gestures_but_not_the_safety_stop(tmp_path):
         services.robot.perform("dance")
         services.recognition.process_hands([object()], 640, 480)
         assert services.robot.status().state == "stopped"
-        client.post(f"{BASE}/guided/end", headers=AUTH)
+        client.post(f"{BASE}/guided/end")
         # still stopped: ending a test releases nothing
         assert services.robot.status().state == "stopped"
 
@@ -273,15 +264,14 @@ def test_export_csv_and_json(tmp_path):
     rig.lab.confirm(True, None, "")
     with make_client() as client:
         client.app.state.services.lab.folder = tmp_path
-        response = client.get(f"{BASE}/export?format=csv", headers=AUTH)
+        response = client.get(f"{BASE}/export?format=csv")
         assert response.headers["content-disposition"].endswith('trials.csv"')
         row = next(csv.DictReader(io.StringIO(response.text)))
         assert row["verdict"] == "correct" and row["participant"] == "P01"
         assert row["notes"].startswith("'=")
-        document = client.get(f"{BASE}/export?format=json", headers=AUTH).json()
+        document = client.get(f"{BASE}/export?format=json").json()
         assert document["summary"]["gestures"]["accuracy"] == 1
-        assert client.get(f"{BASE}/results?purpose=evaluation",
-                          headers=AUTH).json()["valid_trials"] == 0
+        assert client.get(f"{BASE}/results?purpose=evaluation").json()["valid_trials"] == 0
 
 
 def test_dataset_test_runs_real_classification_and_never_names_the_test_set(tmp_path):
@@ -298,17 +288,15 @@ def test_dataset_test_runs_real_classification_and_never_names_the_test_set(tmp_
         services.dataset = dataset_service.DatasetService(
             services.model, loader=lambda request: samples,
             detector_factory=lambda: nullcontext(), processor=process)
-        assert client.post(f"{BASE}/dataset/run", json={"partition": "test"},
-                           headers=AUTH).status_code == 422
-        assert client.post(f"{BASE}/dataset/run", json={"partition": "validation"},
-                           headers=AUTH).status_code == 202
+        assert client.post(f"{BASE}/dataset/run", json={"partition": "test"}).status_code == 422
+        assert client.post(f"{BASE}/dataset/run", json={"partition": "validation"}).status_code == 202
         for _ in range(100):
-            state = client.get(f"{BASE}/dataset", headers=AUTH).json()
+            state = client.get(f"{BASE}/dataset").json()
             if state["status"] != "running":
                 break
             time.sleep(0.02)
         assert [r["outcome"] for r in state["rows"]] == ["correct", "incorrect", "missed"]
         assert state["summary"]["accuracy"] == pytest.approx(1 / 3, abs=0.001)
         assert state["rows"][0]["points"][0] == [50.0, 100.0]
-        text = client.get(f"{BASE}/export?data=dataset", headers=AUTH).text
+        text = client.get(f"{BASE}/export?data=dataset").text
         assert text.splitlines()[1].startswith("dataset_validation,1,like,like")

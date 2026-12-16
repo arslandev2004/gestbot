@@ -1,4 +1,4 @@
-"""Events: authentication, format, several clients, disconnects and slow clients."""
+"""Events: format, several clients, disconnects and slow clients."""
 
 import asyncio
 import json
@@ -14,7 +14,7 @@ from app.dependencies import build_services
 from app.schemas.events import EventType
 from app.services.model_service import ModelService
 from app.services.robot_state_service import RobotStateService
-from backend.tests.conftest import (AUTH, TOKEN, FakeRecognizer, authenticate, connect,
+from backend.tests.conftest import (FakeRecognizer, read_snapshot, connect,
                                     make_client, make_settings)
 
 ENVELOPE = {"event_id", "type", "timestamp", "schema_version", "sequence", "payload"}
@@ -33,51 +33,30 @@ def wait_until(condition) -> None:
         time.sleep(0.01)
 
 
-def test_authenticated_client_gets_a_snapshot(client):
+def test_a_new_client_gets_a_snapshot(client):
     with connect(client) as socket:
-        events = authenticate(socket)
+        events = read_snapshot(socket)
     assert [e["type"] for e in events] == ["system.status", "model.status", "robot.state"]
     assert all(set(e) == ENVELOPE and e["schema_version"] == 1 for e in events)
     assert len({e["event_id"] for e in events}) == 3
 
 
-@pytest.mark.parametrize("message", [
-    {"type": "auth", "token": "wrong" * 10}, {"type": "auth"}, {"type": "hello"},
-    {"token": TOKEN}, "not json", [1, 2], {"type": "auth", "token": 5}])
-def test_bad_authentication_closes_without_data(client, services, message):
-    with connect(client) as socket:
-        socket.send_text(message) if isinstance(message, str) else socket.send_json(message)
-        assert closed_with(socket) == 1008
-    assert not services.events.clients
-
-
-def test_silence_is_not_authentication(client):
-    with connect(client) as socket:
-        assert closed_with(socket) == 1008
-
-
-def test_nothing_is_sent_before_authentication(client, services):
-    with connect(client) as socket:
-        services.robot.stop("test")  # published while this client is not authenticated
-        assert authenticate(socket)[2]["payload"]["state"] == "stopped"
-
-
 def test_several_clients_receive_the_same_event(client, services):
     with connect(client) as first, connect(client) as second:
-        authenticate(first), authenticate(second)
-        client.post("/api/v1/robot/stop", headers=AUTH)
+        read_snapshot(first), read_snapshot(second)
+        client.post("/api/v1/robot/stop")
         received = [first.receive_json(), second.receive_json()]
         assert [e["type"] for e in received] == ["robot.state"] * 2
         assert received[0]["event_id"] == received[1]["event_id"]
         assert first.receive_json()["type"] == "robot.command"
-        client.post("/api/v1/robot/stop", headers=AUTH)  # nothing changes
-        client.post("/api/v1/robot/resume", headers=AUTH)
+        client.post("/api/v1/robot/stop")  # nothing changes
+        client.post("/api/v1/robot/resume")
         assert first.receive_json()["payload"]["state"] == "idle"  # no duplicate before it
 
 
 def test_events_published_from_another_thread_arrive(client, services):
     with connect(client) as socket:
-        authenticate(socket)
+        read_snapshot(socket)
         services.recognition.process_hands([], 640, 480)  # this test thread is not the loop
         event = socket.receive_json()
         assert event["type"] == "recognition.prediction"
@@ -87,28 +66,28 @@ def test_events_published_from_another_thread_arrive(client, services):
 def test_the_robot_halts_when_the_last_client_leaves(client, services):
     services.robot.activate("test")
     with connect(client) as first:
-        authenticate(first)
+        read_snapshot(first)
         with connect(client) as second:
-            authenticate(second)
+            read_snapshot(second)
         wait_until(lambda: len(services.events.clients) == 1)
         assert services.robot.status().state == "active"  # someone is still watching
     wait_until(lambda: not services.events.clients)
     wait_until(lambda: services.robot.status().state == "disconnected")
     with connect(client) as again:  # reconnecting does not resume
-        assert authenticate(again)[2]["payload"]["state"] == "disconnected"
+        assert read_snapshot(again)[2]["payload"]["state"] == "disconnected"
 
 
 def test_client_limit():
     with make_client(ws_max_clients=1) as client:
         with connect(client) as first:
-            authenticate(first)
+            read_snapshot(first)
             with connect(client) as second:
                 assert closed_with(second) == 1013
 
 
 def test_oversized_message_disconnects(client, services):
     with connect(client) as socket:
-        authenticate(socket)
+        read_snapshot(socket)
         socket.send_text("x" * 5000)
         assert closed_with(socket) == 1000
     wait_until(lambda: not services.events.clients)
@@ -180,11 +159,11 @@ def test_a_cancelled_handler_still_halts_the_robot():
 
 
 class Silent:
-    """Authenticates, then says and reads nothing more."""
+    """Connects, then says and reads nothing."""
 
     def __init__(self, services):
         self.app = SimpleNamespace(state=SimpleNamespace(services=services))
-        self.messages = [json.dumps({"type": "auth", "token": TOKEN})]
+        self.messages = []
 
     async def accept(self):
         pass

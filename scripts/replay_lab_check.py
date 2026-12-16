@@ -54,7 +54,7 @@ def main() -> int:
     camera.image = images[gestures[0]]
     camera_session.NO_CLIENT_GRACE = 3600  # no browser is attached
 
-    app = create_app(Settings(api_token="replay-check-" + "x" * 32), frontend_dist=None)
+    app = create_app(Settings(), frontend_dist=None)
     services = app.state.services
     services.session.camera_factory = lambda: camera
     services.lab.folder = OUTPUT / "sessions"

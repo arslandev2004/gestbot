@@ -90,7 +90,7 @@ describe("simulated safety behaviour", () => {
     expect(robotStore.get()).toMatchObject({ state: "idle", last_action: null });
   });
 
-  it("cannot be released by any gesture, only by resume", async () => {
+  it("keeps a button stop until resume, whatever gesture is shown", async () => {
     const simulator = started();
     await simulator.stopRobot();
     for (const label of ["ok", "one", "like", "four", "three"]) simulator.showHands([hand(label)]);
@@ -98,6 +98,14 @@ describe("simulated safety behaviour", () => {
     expect(interpretationStore.get()).toContain("stopped");
     await simulator.resumeRobot();
     expect(robotStore.get()).toMatchObject({ state: "idle", latched: false });
+  });
+
+  it("releases a gesture stop with the next command gesture", () => {
+    const simulator = started();
+    simulator.showHands([hand("stop")]);
+    expect(robotStore.get().state).toBe("stopped");
+    simulator.showHands([hand("like")]);
+    expect(robotStore.get()).toMatchObject({ state: "happy", latched: false });
   });
 
   it("repeated stop changes nothing", async () => {

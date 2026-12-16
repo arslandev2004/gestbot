@@ -77,7 +77,7 @@ export function Component() {
       <Panel title="Getting started">
         <ol className="list-decimal pl-5">
           <li>Learn a few gestures in the Gesture Guide.</li>
-          <li>Open Live Studio, paste the access token and start the camera.</li>
+          <li>Open Live Studio, press Connect and start the camera.</li>
           <li>Show a gesture. Show Stop to stop the robot, then press Resume.</li>
         </ol>
       </Panel>

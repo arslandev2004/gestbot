@@ -15,9 +15,7 @@ from app.main import create_app
 from app.schemas.model import ModelDetails
 from app.services.model_service import ModelService
 
-TOKEN = "test-token-" + "x" * 32
 ORIGIN = "http://127.0.0.1:8000"
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
 WS_URL = "ws://127.0.0.1:8000/ws/events"
 DETAILS = ModelDetails(name="stand_in", version="v1", trees=100, input_features=96,
                        classes=("no_gesture", "palm", "stop", "stop_inverted"), threshold=0.8)
@@ -46,7 +44,7 @@ class FakeRecognizer:
 
 
 def make_settings(**changes) -> Settings:
-    return Settings(**{"api_token": TOKEN, "ws_auth_timeout_s": 0.5, **changes})
+    return Settings(**changes)
 
 
 def make_client(model: ModelService | None = None, client=("127.0.0.1", 50000),
@@ -71,7 +69,6 @@ def connect(client, origin: str = ORIGIN, **headers):
     return client.websocket_connect(WS_URL, headers={"origin": origin, **headers})
 
 
-def authenticate(socket) -> list[dict]:
-    """Send the token and return the three snapshot events."""
-    socket.send_json({"type": "auth", "token": TOKEN})
+def read_snapshot(socket) -> list[dict]:
+    """The three snapshot events sent on connecting."""
     return [socket.receive_json() for _ in range(3)]

@@ -7,7 +7,7 @@ from app.core.exceptions import InvalidStateTransition
 from app.schemas.prediction import Prediction
 from app.schemas.robot import RobotState
 from app.services.robot_state_service import RobotStateService
-from backend.tests.conftest import AUTH, FakeRecognizer, FakeResult, make_client
+from backend.tests.conftest import FakeRecognizer, FakeResult, make_client
 from app.services.model_service import ModelService
 
 HANDS = [object()]  # the stand-in recognizer ignores what a hand contains
@@ -80,13 +80,13 @@ def test_a_failing_listener_cannot_block_a_stop():
 
 
 def test_stop_and_resume_endpoints(client):
-    first = client.post("/api/v1/robot/stop", headers=AUTH).json()
-    second = client.post("/api/v1/robot/stop", headers=AUTH).json()
+    first = client.post("/api/v1/robot/stop").json()
+    second = client.post("/api/v1/robot/stop").json()
     assert (first["state"], first["changed"], first["latched"]) == ("stopped", True, True)
     assert (second["state"], second["changed"]) == ("stopped", False)
-    assert client.get("/api/v1/robot/state", headers=AUTH).json()["state"] == "stopped"
-    assert client.post("/api/v1/robot/resume", headers=AUTH).json()["state"] == "idle"
-    refused = client.post("/api/v1/robot/resume", headers=AUTH)
+    assert client.get("/api/v1/robot/state").json()["state"] == "stopped"
+    assert client.post("/api/v1/robot/resume").json()["state"] == "idle"
+    refused = client.post("/api/v1/robot/resume")
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 

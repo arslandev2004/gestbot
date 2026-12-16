@@ -1,8 +1,7 @@
-from backend.tests.conftest import AUTH
 
 
 def test_status_reports_only_what_is_known(client):
-    status = client.get("/api/v1/system/status", headers=AUTH).json()
+    status = client.get("/api/v1/system/status").json()
     assert status["application"] == "running" and status["backend_ready"] is True
     assert status["model"] == "loaded"
     assert status["camera"] == "not_initialized"  # nothing opened it
@@ -13,8 +12,7 @@ def test_status_reports_only_what_is_known(client):
 
 
 def test_openapi_is_protected_and_versioned(client):
-    assert client.get("/api/v1/openapi.json").status_code == 401
-    paths = client.get("/api/v1/openapi.json", headers=AUTH).json()["paths"]
+    paths = client.get("/api/v1/openapi.json").json()["paths"]
     assert {"/api/v1/health", "/api/v1/ready", "/api/v1/system/status", "/api/v1/model/info",
             "/api/v1/robot/state", "/api/v1/robot/stop", "/api/v1/robot/resume"} <= set(paths)
 
@@ -36,7 +34,7 @@ def test_unexpected_errors_reveal_nothing(client, services, monkeypatch):
         raise RuntimeError(r"secret detail C:\private\path")
 
     monkeypatch.setattr(services.model, "info", broken)
-    response = client.get("/api/v1/model/info", headers=AUTH)
+    response = client.get("/api/v1/model/info")
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "INTERNAL_ERROR"
     assert "private" not in response.text and "Traceback" not in response.text

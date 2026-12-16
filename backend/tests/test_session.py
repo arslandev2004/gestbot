@@ -14,7 +14,7 @@ from app.api.routes.frontend import mount_frontend
 from app.main import create_app
 from app.services import camera_session
 from app.services.model_service import ModelService
-from backend.tests.conftest import (AUTH, ORIGIN, TOKEN, FakeRecognizer, FakeResult, authenticate, connect,
+from backend.tests.conftest import (ORIGIN, FakeRecognizer, FakeResult, read_snapshot, connect,
                       make_client, make_settings)
 from fastapi.testclient import TestClient
 
@@ -104,29 +104,24 @@ def wait_for(condition, seconds: float = 3.0):
 
 
 def start(client):
-    return client.post(f"{BASE}/session/start", headers=AUTH)
+    return client.post(f"{BASE}/session/start")
 
 
 def stop(client):
-    return client.post(f"{BASE}/session/stop", headers=AUTH)
+    return client.post(f"{BASE}/session/stop")
 
 
 def state(client) -> str:
-    return client.get(f"{BASE}/session", headers=AUTH).json()["state"]
+    return client.get(f"{BASE}/session").json()["state"]
 
 
 def robot(client) -> dict:
-    return client.get(f"{BASE}/robot/state", headers=AUTH).json()
+    return client.get(f"{BASE}/robot/state").json()
 
 
 def stop_result():
     return ModelService(lambda: FakeRecognizer([FakeResult(label="no_gesture",
                                                            status="no_gesture")]))
-
-
-def test_session_needs_the_token(client):
-    for method, path in (("get", ""), ("post", "/start"), ("post", "/stop")):
-        assert getattr(client, method)(f"{BASE}/session{path}").status_code == 401
 
 
 def test_start_stop_and_start_again_release_everything():
@@ -171,10 +166,10 @@ def test_without_a_sandbox_the_camera_is_never_opened():
         use(client, devices)
         start(client)
         wait_for(lambda: state(client) == "error")
-        body = client.get(f"{BASE}/session", headers=AUTH).json()
+        body = client.get(f"{BASE}/session").json()
         assert body["error"]["code"] == "SANDBOX_UNAVAILABLE"
         assert devices.opened == {"camera": 0, "worker": 0}
-        system = client.get(f"{BASE}/system/status", headers=AUTH).json()
+        system = client.get(f"{BASE}/system/status").json()
         assert system["sandbox"] == "unavailable"
         assert robot(client)["state"] == "stopped"
 
@@ -189,7 +184,7 @@ def test_failures_end_the_session_and_stop_the_robot(devices, code):
         use(client, devices)
         start(client)
         wait_for(lambda: state(client) == "error")
-        assert client.get(f"{BASE}/session", headers=AUTH).json()["error"]["code"] == code
+        assert client.get(f"{BASE}/session").json()["error"]["code"] == code
         assert devices.open == {"camera": 0, "worker": 0}
         assert robot(client)["state"] == "stopped" and robot(client)["latched"]
         assert stop(client).json()["state"] == "off"  # clears the error
@@ -225,7 +220,7 @@ def test_stop_gesture_latches_through_the_session(hands):
     with make_client(model=model) as client:
         use(client, devices)
         with connect(client) as socket:
-            authenticate(socket)
+            read_snapshot(socket)
             start(client)
             seen: dict[str, dict] = {}
             while {"recognition.prediction", "performance.metrics"} - seen.keys():
@@ -236,7 +231,7 @@ def test_stop_gesture_latches_through_the_session(hands):
             assert seen["performance.metrics"]["inference_ms"] == 12.5
             assert robot(client)["state"] == "stopped"
             # The gesture is still in view: Resume releases, the next frame stops again.
-            client.post(f"{BASE}/robot/resume", headers=AUTH)
+            client.post(f"{BASE}/robot/resume")
             wait_for(lambda: robot(client)["state"] == "stopped")
             stop(client)
         assert robot(client)["state"] == "stopped"  # ending the session releases nothing
@@ -253,11 +248,10 @@ def test_camera_is_released_when_no_browser_is_left(monkeypatch):
         assert devices.open == {"camera": 0, "worker": 0}
 
 
-def test_video_socket_authenticates_and_sends_one_frame_per_request():
+def test_video_socket_sends_one_frame_per_request():
     with make_client(model=stop_result()) as client:
         use(client, Devices(hands=2))
         with client.websocket_connect(VIDEO_URL, headers={"origin": ORIGIN}) as video:
-            video.send_json({"type": "auth", "token": TOKEN})
             video.send_json({"type": "next"})
             assert video.receive_json() == {"type": "idle"}  # no session: no picture
             start(client)
@@ -269,17 +263,6 @@ def test_video_socket_authenticates_and_sends_one_frame_per_request():
             video.send_json({"type": "next"})
             assert video.receive_json() == {"type": "idle"}
         assert client.app.state.services.video_clients == 0
-
-
-@pytest.mark.parametrize("first", [{"type": "next"}, {"type": "auth", "token": "wrong" * 8}])
-def test_video_socket_rejects_without_the_token(client, first):
-    from starlette.websockets import WebSocketDisconnect
-
-    with client.websocket_connect(VIDEO_URL, headers={"origin": ORIGIN}) as video:
-        video.send_json(first)
-        with pytest.raises(WebSocketDisconnect) as closed:
-            video.receive_text()
-    assert closed.value.code == 1008
 
 
 def test_preview_draws_a_skeleton_without_touching_the_frame():
@@ -306,6 +289,4 @@ def test_the_built_web_app_is_served_without_hiding_the_api(tmp_path):
         assert "Gestro" in page.text and "default-src 'self'" in page.headers["content-security-policy"]
         assert client.get("/assets/app.js").text == "1"
         assert client.get("/api/v1/nothing").status_code == 404
-        assert client.get("/api/v1/system/status").status_code == 401
         assert client.get("/", headers={"host": "evil.example"}).status_code == 403
-        assert TOKEN not in json.dumps(page.text)
