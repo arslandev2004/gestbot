@@ -7,10 +7,6 @@ export interface RouteHandle {
   parent?: { title: string; to: string };
 }
 
-/* Robot Controls, Model Performance and Gesture Guide are hidden for now. To bring
-   one back, delete its "comingSoon" line and uncomment the line above it. */
-const comingSoon = () => import("../features/coming-soon/ComingSoonPage");
-
 /* Screens are loaded when first opened. */
 export const routes: RouteObject[] = [
   {
@@ -24,14 +20,10 @@ export const routes: RouteObject[] = [
           { index: true, handle: { title: "Overview" }, lazy: () => import("../features/overview/OverviewPage") },
           { path: "studio", handle: { title: "Live Studio" }, lazy: () => import("../features/studio/StudioPage") },
           { path: "lab", handle: { title: "Testing Lab" }, lazy: () => import("../features/lab/LabPage") },
-          // { path: "robot", handle: { title: "Robot Controls" }, lazy: () => import("../features/robot/RobotPage") },
-          { path: "robot", handle: { title: "Robot Controls" }, lazy: comingSoon },
-          // { path: "performance", handle: { title: "Model Performance" }, lazy: () => import("../features/performance/PerformancePage") },
-          { path: "performance", handle: { title: "Model Performance" }, lazy: comingSoon },
-          // { path: "guide", handle: { title: "Gesture Guide" }, lazy: () => import("../features/guide/GuidePage") },
-          { path: "guide", handle: { title: "Gesture Guide" }, lazy: comingSoon },
-          // { path: "guide/:gesture", handle: { title: "Gesture", parent: { title: "Gesture Guide", to: "/guide" } }, lazy: () => import("../features/guide/GestureDetailPage") },
-          { path: "guide/:gesture", handle: { title: "Gesture", parent: { title: "Gesture Guide", to: "/guide" } }, lazy: comingSoon },
+          { path: "robot", handle: { title: "Robot Controls" }, lazy: () => import("../features/robot/RobotPage") },
+          { path: "performance", handle: { title: "Model Performance" }, lazy: () => import("../features/performance/PerformancePage") },
+          { path: "guide", handle: { title: "Gesture Guide" }, lazy: () => import("../features/guide/GuidePage") },
+          { path: "guide/:gesture", handle: { title: "Gesture", parent: { title: "Gesture Guide", to: "/guide" } }, lazy: () => import("../features/guide/GestureDetailPage") },
           { path: "settings", handle: { title: "Settings" }, lazy: () => import("../features/settings/SettingsPage") },
           { path: "*", handle: { title: "Page not found" }, element: <NotFound /> },
         ],
