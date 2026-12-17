@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "transform": {"mirror_left": true, "geometry": true, "handedness_flag": false},
+  "grid": {"hidden": [[128], [256], [128, 64], [256, 128]], "alpha": [0.0001, 0.001, 0.01]},
+  "fixed": {"learning_rate_init": 0.001, "batch_size": 256},
+  "early_stopping": {"holdout_fraction": 0.1, "max_epochs": 200, "patience": 10, "min_delta": 0.0001},
+  "scores": {"cv_folds": 5, "min_correct_gesture_acceptance": 0.9,
+             "thresholds": [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]},
+  "selection": {"min_no_gesture_recall": 0.95, "macro_f1_tie": 0.003},
+  "extra_seeds": [7, 13, 99, 2024],
+  "search_jobs": 4
+}

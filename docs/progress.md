@@ -361,3 +361,11 @@ Full write-up: [docs/svm_knn_comparison.md](svm_knn_comparison.md). Validation o
 - **Fixed:** a held gesture repeating after uncertain or lost frames; a gesture held through Resume running at once.
 - **Changed:** only Resume releases a stop (gesture release removed). New setting `release_ms` = 500, provisional.
 - **Checks:** Python 477 passed, 4 skipped (sandbox tests); frontend 58 passed; type check and lint clean. Scripted frames only; no live webcam check. No training, no test-set evaluation, no model or data changes.
+
+## Task 03: MLP and four-model comparison (2026-12-16)
+
+Full write-up: [docs/mlp_comparison.md](mlp_comparison.md).
+
+- MLP (96-128-19) selected by group cross-validation on training rows only; validation accuracy 0.9755, macro F1 0.9733, not distinguishable from E8.
+- Recommendation: keep E8. The deployed model, existing model files and sealed test set are untouched.
+- Checks: Python 484 passed, 4 skipped (sandbox tests).
