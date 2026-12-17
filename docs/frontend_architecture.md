@@ -66,7 +66,7 @@ State is split by how often it changes (robot, predictions, histories, session, 
 
 Without a token the app is in simulation mode: you choose the gesture, score and hand, and fixed rules do the rest. With a token it is live ([camera_integration.md](camera_integration.md)). The browser never asks for the camera.
 
-The simulator follows the backend's robot rules: one accepted `stop` stops; the next command gesture or Resume releases a gesture stop, and only Resume releases a button stop; resume goes to idle; `stop_inverted` does nothing until that rule is approved.
+The simulator follows the backend's robot rules: one accepted `stop` stops; only Resume releases a stop; resume goes to idle; `stop_inverted` does nothing until that rule is approved.
 
 Movement, emotion, speed and mute exist **only in the simulator**. The backend has no endpoints for them.
 

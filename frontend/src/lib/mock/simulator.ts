@@ -120,12 +120,7 @@ export class Simulator implements GestroClient {
 
   async stopRobot(source = "Stop button"): Promise<RobotCommandResult> {
     this.clearTimers(); // stop first, with no delay
-    const { state, reason } = robotStore.get();
-    const changed = state !== "stopped";
-    // The button was pressed too: gestures no longer release this stop.
-    if (!changed && reason.startsWith("gesture:") && !source.startsWith("gesture:")) {
-      this.update({}, source);
-    }
+    const changed = robotStore.get().state !== "stopped";
     if (changed) {
       this.update({ state: "stopped", action: null }, source);
       this.log("Stop", source);
@@ -133,7 +128,7 @@ export class Simulator implements GestroClient {
     return { ...robotStore.get(), changed };
   }
 
-  /* The on-screen Resume button. */
+  /* The on-screen Resume button. No gesture can release a stop. */
   async resumeRobot(): Promise<RobotCommandResult> {
     const { latched, state } = robotStore.get();
     const changed = latched || state === "paused";
@@ -147,20 +142,10 @@ export class Simulator implements GestroClient {
   command(command: RobotCommand, source: string, gesture: string | null = null): string {
     let done: boolean;
     let message: string;
-    let status = robotStore.get();
-    // As in the backend: the next command gesture releases a stop made by a gesture.
-    const released = command !== "stop" && status.state === "stopped"
-      && status.reason.startsWith("gesture:") && source.startsWith("gesture:");
-    if (released) {
-      this.update({ state: "idle", action: null }, source);
-      status = robotStore.get();
-    }
+    const status = robotStore.get();
     if (command === "stop") {
       void this.stopRobot(source);
-      [done, message] = [true, source.startsWith("gesture:")
-        ? "Stopped. Show another gesture to continue." : "Stopped. Only the Resume button releases it."];
-    } else if (released && (command === "pause" || command === "resume_pause")) {
-      [done, message] = [true, "Released"];
+      [done, message] = [true, "Stopped. Only the Resume button releases it."];
     } else if (command === "pause") {
       done = this.pause(source);
       message = done ? "Paused" : "Pause ignored: there is nothing to pause";

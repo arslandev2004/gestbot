@@ -229,6 +229,6 @@ KNN is simple and transparent but stores the data and is sensitive to the distan
 * KNN K=3 scores are coarse; the KNN tie-break relied on noisy timing.
 * Offline validation does not reflect live use (see Task 7).
 * **Task 7 items still outstanding** (not invented, not done by me): your physical guided test of the Testing Lab; your decision on the
-  gesture re-arm change (a held gesture can re-fire after about five frames without an accepted command); speed
+  gesture re-arm change (fixed later, on 2026-12-16, see [robot_interaction.md](robot_interaction.md)); speed
   re-measurement on an idle, plugged-in machine; no live accuracy exists; supervisor or university approval before
   any participant study; manual screen-reader and keyboard testing. Task 7 and Task 8 files are uncommitted.

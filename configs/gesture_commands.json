@@ -26,6 +26,7 @@
   "stable_frames": 3,
   "stable_ms": 350,
   "release_frames": 5,
+  "release_ms": 500,
   "cooldown_ms": 1200,
   "idle_after_s": 5.0,
   "speed": {

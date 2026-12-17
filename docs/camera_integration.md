@@ -9,7 +9,7 @@ cd frontend; npm run build; cd ..
 .\.venv\Scripts\python.exe backend\run.py
 ```
 
-Open `http://127.0.0.1:8000/studio`, paste the token printed in the terminal, press **Connect**, then **Start camera**. Show Stop or Palm to stop the robot; only **Resume robot** releases it.
+Open `http://127.0.0.1:8000/studio`, press **Connect**, then **Start camera**. Show Stop to stop the robot; only **Resume robot** releases it.
 
 For frontend development (`npm run dev`), start the backend with `$env:GESTRO_ALLOWED_ORIGINS = "http://127.0.0.1:5173"` first.
 

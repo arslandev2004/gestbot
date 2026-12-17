@@ -162,8 +162,8 @@ def test_stability_flicker_cooldown_and_release():
     assert not rig.executed(rig.show(seen("like")))
     rig.wait(2)  # taken away properly, then shown again
     assert rig.executed(rig.show(seen("like"))) == ["happy"]
-    rig.wait(0.2)
-    assert not rig.executed(rig.show(seen("like"), seconds=0.45))  # still cooling down
+    rig.wait(0.6)  # released, but the command ran only just before
+    assert not rig.executed(rig.show(seen("like"), seconds=0.4))  # still cooling down
     assert rig.executed(rig.show(seen("like"), seconds=1.0)) == ["happy"]
 
 
@@ -188,25 +188,108 @@ def test_two_hands():
 
 
 @pytest.mark.parametrize("label", ["stop"])
-def test_instant_stops_take_one_frame_and_the_next_gesture_releases(label):
+def test_instant_stops_take_one_frame_and_only_resume_releases(label):
     rig = Rig()
     rig.show(seen("one"))
     assert rig.show(seen(label), seconds=FRAME)[0].kind == "stop"
     assert rig.state == "stopped"
-    rig.wait(30)  # the idle timeout never releases a stop
-    assert rig.state == "stopped"
-    rig.show(seen("rock"), seconds=2)
-    assert rig.state == "dancing"
-
-
-def test_a_stop_button_is_not_released_by_a_gesture():
-    rig = Rig()
-    rig.show(seen("stop"), seconds=FRAME)
-    rig.robot.stop("stop_button")  # pressed after the gesture stop
-    rig.show(seen("rock"), seconds=2)
-    assert rig.state == "stopped"
+    rig.wait(30)  # no hand, and the idle timeout, never release a stop
+    rig.show(seen("ok", 0.5), seconds=2)  # nor does an uncertain frame
+    for gesture in (*MAPPING, *UNMAPPED):
+        rig.show(seen(gesture))
+        rig.wait(2)
+        assert rig.state == "stopped", gesture
+    assert not rig.robot.perform("start")
     rig.robot.resume()
     assert rig.state == "idle"
+
+
+def test_a_held_gesture_runs_once():
+    rig = Rig()
+    assert rig.executed(rig.show(seen("mute"), seconds=30)) == ["mute"]
+
+
+@pytest.mark.parametrize("interruption, seconds", [
+    (seen("mute", 0.6), 5 * FRAME),  # the reported fault
+    (seen("mute", 0.6), 3.0),  # low confidence never releases, however long
+    (NO_HAND, 5 * FRAME),
+    (NO_HAND, 0.4),
+    (Prediction(status="not_detected", rejection_reason="detector_failed"), 3.0),
+    (Prediction(status="error", rejection_reason="recognition_failed"), 3.0),
+    (seen("no_gesture"), 0.4),
+])
+def test_interruptions_do_not_allow_a_repeat(interruption, seconds):
+    rig = Rig()
+    assert rig.executed(rig.show(seen("mute"), seconds=2)) == ["mute"]
+    rig.show(interruption, seconds=seconds)
+    assert not rig.executed(rig.show(seen("mute"), seconds=2))
+
+
+def test_broken_up_absences_do_not_add_up_to_a_release():
+    rig = Rig()
+    rig.show(seen("mute"), seconds=2)
+    for _ in range(10):
+        rig.show(NO_HAND, seconds=0.3)
+        rig.show(seen("mute", 0.6), seconds=FRAME)
+    assert not rig.executed(rig.show(seen("mute"), seconds=2))
+
+
+@pytest.mark.parametrize("release", [NO_HAND, seen("no_gesture")])
+def test_a_stable_release_allows_the_gesture_again(release):
+    rig = Rig()
+    rig.show(seen("mute"), seconds=2)
+    rig.show(release, seconds=0.6)
+    assert rig.executed(rig.show(seen("mute"), seconds=2)) == ["mute"]
+
+
+def test_release_needs_frames_as_well_as_time():
+    rig = Rig()
+    rig.show(seen("mute"), seconds=2)
+    for _ in range(2):  # two frames far apart are not a release
+        rig.now += 1.0
+        rig.engine.process([NO_HAND])
+    assert not rig.executed(rig.show(seen("mute"), seconds=2))
+
+
+def test_changing_gesture_needs_no_release():
+    rig = Rig()
+    assert rig.executed(rig.show(seen("mute"), seconds=2)) == ["mute"]
+    assert rig.executed(rig.show(seen("four"), seconds=2)) == ["faster"]
+    assert rig.executed(rig.show(seen("mute"), seconds=2)) == ["mute"]
+
+
+@pytest.mark.parametrize("stop", ["gesture", "button"])
+def test_a_gesture_held_across_resume_does_not_run(stop):
+    rig = Rig()
+    if stop == "gesture":
+        rig.show(seen("stop"), seconds=FRAME)
+    else:
+        rig.robot.stop("stop_button")
+    rig.show(seen("one"), seconds=0.2)  # in view, not yet held long enough to act
+    rig.robot.resume()
+    decisions = rig.show(seen("one"), seconds=3)
+    assert not rig.executed(decisions) and rig.state == "idle"
+    assert decisions[-1].message == "One: lower your hand first"
+    rig.show(seen("one", 0.5), seconds=2)  # uncertainty is not a release
+    assert not rig.executed(rig.show(seen("rock"), seconds=2))  # nor is another command
+    rig.wait(0.6)
+    assert rig.executed(rig.show(seen("one"))) == ["forward"]
+
+
+def test_stop_still_works_while_waiting_for_the_release_after_resume():
+    rig = Rig()
+    rig.show(seen("stop"), seconds=FRAME)
+    rig.robot.resume()
+    assert rig.show(seen("stop"), seconds=FRAME)[0].kind == "stop"
+    assert rig.state == "stopped"
+
+
+def test_a_new_camera_session_keeps_the_wait_after_resume():
+    rig = Rig()
+    rig.robot.stop("stop_button")
+    rig.robot.resume()
+    rig.engine.reset()
+    assert not rig.executed(rig.show(seen("one"), seconds=2))
 
 
 @pytest.mark.parametrize("label", ["fist", "palm", "stop_inverted"])

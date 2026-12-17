@@ -20,7 +20,7 @@ Design only. Nothing here is implemented in the application, and no accessibilit
 ## Approved by the owner (2026-12-10)
 
 1. The gesture-to-action mapping, to be revisited after live testing.
-2. One accepted `stop` or `palm` frame stops the robot; only an on-screen button releases it.
+2. One accepted `stop` or `palm` frame stops the robot; only an on-screen button releases it. (Since 2026-12-10 only `stop` does; see [robot_interaction.md](../robot_interaction.md).)
 3. The "calm instrument" direction and the robot "Joint".
 4. Original illustrations for gesture drawings.
 5. The roadmap, until task briefs replace it.

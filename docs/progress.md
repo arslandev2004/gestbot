@@ -355,3 +355,9 @@ Full write-up: [docs/svm_knn_comparison.md](svm_knn_comparison.md). Validation o
 - Recommendation: keep E8; the SVM is a credible candidate but needs better confidence handling and the final held-out evaluation, which needs approval.
 - New: `models/svm_knn.py`, `scripts/pilot_svm_knn.py`, `scripts/run_svm_knn.py`, `configs/svm_knn.json`, `tests/test_svm_knn.py`. Models in `artifacts/models/svm_knn/` (private).
 - Task 7 items still open: physical guided test, re-arm decision, idle-machine speed re-measure, supervisor approval for participants.
+
+## Gesture command reliability (2026-12-16)
+
+- **Fixed:** a held gesture repeating after uncertain or lost frames; a gesture held through Resume running at once.
+- **Changed:** only Resume releases a stop (gesture release removed). New setting `release_ms` = 500, provisional.
+- **Checks:** Python 477 passed, 4 skipped (sandbox tests); frontend 58 passed; type check and lint clean. Scripted frames only; no live webcam check. No training, no test-set evaluation, no model or data changes.

@@ -130,7 +130,8 @@ class LabService:
                 "model": {"name": details.name, "version": details.version,
                           "threshold": details.threshold},
                 "engine": {name: getattr(behaviour, name) for name in
-                           ("stable_frames", "stable_ms", "release_frames", "cooldown_ms")},
+                           ("stable_frames", "stable_ms", "release_frames", "release_ms",
+                            "cooldown_ms")},
                 "started_at": utcnow().isoformat(), "planned_trials": len(self._plan),
                 "trials": [], "aborted": [], "skipped": [],
             }

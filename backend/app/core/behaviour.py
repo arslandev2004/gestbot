@@ -25,6 +25,7 @@ class Behaviour(BaseModel):
     stable_frames: int = Field(ge=1)
     stable_ms: int = Field(ge=0)
     release_frames: int = Field(ge=1)
+    release_ms: int = Field(ge=0)
     cooldown_ms: int = Field(ge=0)
     idle_after_s: float = Field(gt=0)
     speed: Speed

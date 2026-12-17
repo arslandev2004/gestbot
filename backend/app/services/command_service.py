@@ -2,8 +2,16 @@
 
 A gesture in `instant_stop` stops on one accepted frame. Every other command
 needs the same result on several frames in a row, runs once, and does not repeat
-until the hand shows something else or leaves. Anything not recognised, not
-mapped or contradictory does nothing.
+until it is released. Anything not recognised, not mapped or contradictory does
+nothing.
+
+Release: no hand, or a confident non-command gesture, for `release_frames` frames
+and `release_ms` without interruption. An uncertain or failed frame is not
+evidence that the hand was taken away, so it never counts. A different command
+held long enough to run also replaces the previous one.
+
+After a stop is released (Resume), no command runs until a release has been seen,
+so a hand already in view cannot move the robot. The Stop gesture always works.
 """
 
 from __future__ import annotations
@@ -27,13 +35,22 @@ class CommandService:
                  clock: Callable[[], float] = time.monotonic):
         self.robot, self.events, self._clock = robot, events, clock
         self.behaviour = load_behaviour()
+        self._was_halted = robot.status().latched
+        self._needs_release = False  # set by Resume; reset() deliberately keeps it
         self.reset()
+        robot.subscribe(self._robot_changed)
 
     def reset(self) -> None:
         self._candidate: str | None = None
-        self._frames, self._since, self._quiet = 0, 0.0, 0
+        self._frames, self._since = 0, 0.0
+        self._quiet, self._quiet_since = 0, 0.0  # the release being observed
         self._latched: str | None = None  # ran already; waits for the hand to change
         self._ran_at: dict[str, float] = {}
+
+    def _robot_changed(self, status) -> None:
+        if self._was_halted and not status.latched:
+            self._needs_release, self._candidate, self._quiet = True, None, 0
+        self._was_halted = status.latched
 
     def _announce(self, command: str, prediction: Prediction) -> None:
         self.events.publish(EventType.ROBOT_COMMAND, {
@@ -54,7 +71,7 @@ class CommandService:
         """One frame. Called with every hand in it."""
         stops = [p for p in predictions if self.handle(p)]  # every stop first
         if stops:
-            self._candidate, self._latched = None, "stop"
+            self._candidate, self._latched, self._quiet = None, "stop", 0
             return Decision(kind="stop", command="stop", gesture=stops[0].label,
                             message=f"{gesture_name(stops[0].label)}: emergency stop")
         recognised = [p for p in predictions if p.status == RecognitionState.RECOGNIZED]
@@ -72,6 +89,8 @@ class CommandService:
         if command != self._candidate:
             self._candidate, self._frames, self._since = command, 0, now
         self._frames += 1
+        if self._needs_release:
+            return Decision(kind="held", message=f"{gesture}: lower your hand first", **result)
         if command == self._latched:
             return Decision(kind="held", message=f"{gesture}: lower your hand to repeat", **result)
         if self._frames < self.behaviour.stable_frames \
@@ -87,15 +106,30 @@ class CommandService:
         return Decision(kind="executed" if done else "refused",
                         message=self.robot.status().last_action.message, **result)
 
+    def _observe_release(self, predictions: list[Prediction]) -> None:
+        """One frame without a command. Frees the last command once it lasts."""
+        released = bool(predictions) and all(
+            p.status in (RecognitionState.NO_HAND, RecognitionState.NO_GESTURE)
+            or (p.status == RecognitionState.RECOGNIZED and not self.behaviour.mapping.get(p.label))
+            for p in predictions)
+        if not released:
+            self._quiet = 0
+            return
+        now = self._clock()
+        if not self._quiet:
+            self._quiet_since = now
+        self._quiet += 1
+        if self._quiet >= self.behaviour.release_frames \
+                and (now - self._quiet_since) * 1000 >= self.behaviour.release_ms:
+            self._latched, self._needs_release = None, False
+
     def _nothing(self, predictions, recognised, commands) -> Decision:
         self._candidate = None
         if len(commands) > 1:
             self._quiet = 0
             return Decision(kind="conflict",
                             message="Two hands show different commands. No action.")
-        self._quiet += 1
-        if self._quiet >= self.behaviour.release_frames:
-            self._latched = None
+        self._observe_release(predictions)
         if recognised and recognised[0].label != "no_gesture":
             return Decision(kind="unmapped", gesture=recognised[0].label,
                             message=f"{gesture_name(recognised[0].label)} has no action")

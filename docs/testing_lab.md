@@ -76,7 +76,8 @@ Each gesture held for 3 scripted seconds through the real engine (`backend/tests
 | Stop needs one frame, from either hand, and overrides other commands | pass |
 | No gesture releases a stop; ending a test releases nothing | pass |
 | Resume button releases; idle timeout never releases a stop | pass |
-| Held gesture issues one command | pass (but see the finding below) |
+| Held gesture issues one command, also through uncertain and lost frames | pass |
+| After Resume, a held gesture does nothing until released | pass |
 | Rapidly changing and flickering gestures | pass |
 | Below 0.80, no hand, `no_gesture` do nothing | pass |
 | Two different commands on two hands do nothing; matching hands act once | pass |
@@ -104,16 +105,9 @@ Unknown shapes and ordinary hand movements depend on the model, so only the phys
 
 These speeds are **much slower than earlier measurements** (see [camera_integration.md](camera_integration.md), [model.md](model.md)). At the time the processor ran at 907 of 2419 MHz with 88% load from other programs, and hand detection alone took about 155 ms in the sandbox worker, whose code this task did not change. Measure again plugged in with other programs closed.
 
-## Finding: a held gesture can repeat (not changed)
+## Held gestures (fixed 2026-12-16)
 
-The engine re-arms after 5 frames that show no accepted command, and a score below 0.80 counts. With a gesture held, measured on scripted frames:
-
-| Gap of uncertain frames | 30 FPS | 15 FPS | 5 FPS |
-|---|---|---|---|
-| 4 frames | one command | one command | one command |
-| 5 frames or more | **repeats** (167 ms) | **repeats** (333 ms) | **repeats** (1 s) |
-
-A repeat toggles Mute back, or moves a second step. **Recommended, awaiting approval:** re-arm only after a set time (about 500 ms, tuned on development trials) of *no hand* or `no_gesture`; uncertain frames would not count. First collect development trials to see how often scores drop mid-hold. The model and its 0.80 threshold stay as they are.
+A held gesture used to repeat after 5 frames without an accepted command, uncertain frames included. The engine now re-arms only after an uninterrupted 500 ms (and 5 frames) of *no hand* or `no_gesture`; see [robot_interaction.md](robot_interaction.md). `backend/tests/test_commands.py` covers it with scripted frames. Development trials are still needed to tune the time. The model and its 0.80 threshold are unchanged. The measurements above were taken before this change.
 
 ## Proposed experiment (needs university approval)
 
@@ -125,7 +119,7 @@ A repeat toggles Mute back, or moves a second step. **Recommended, awaiting appr
 
 ## Your physical test
 
-1. `python backend/run.py`, open <http://127.0.0.1:8000>, paste the token in **Live Studio**.
+1. `python backend/run.py`, open <http://127.0.0.1:8000>, press **Connect** in **Live Studio**.
 2. **Testing Lab → Live test:** start the camera; try gestures, then Stop, then press **Resume robot**.
 3. **Guided test:** code `P01`, purpose Development, 1 repetition, tick reliability trials. Create, then record.
 4. **Results:** check totals and export.

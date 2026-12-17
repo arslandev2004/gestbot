@@ -62,7 +62,7 @@ describe("application", () => {
     await user.selectOptions(screen.getByLabelText("Gesture"), "stop");
     await user.click(send);
     expect(robotStore.get().state).toBe("stopped");
-    expect(screen.getAllByText("Stopped. Show another gesture to continue.").length).toBeGreaterThan(0);
+    expect(screen.getByText("Stopped. Gestures cannot release this.")).toBeTruthy();
   });
 
   it("records a lab trial and asks before clearing", async () => {

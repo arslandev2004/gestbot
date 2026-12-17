@@ -104,7 +104,7 @@ Why not MJPEG over `<img>`: it is simpler, but gives no backpressure or stall de
 ## Safety behaviour
 
 - **Smoothing (proposal, to be tuned on live trials):** a gesture is stable when the same label is accepted for at least 350 ms and 3 frames. The 0.80 threshold is unchanged. A discrete action does not repeat until a neutral or different state is seen.
-- **Stop is asymmetric (approved):** one accepted `stop` or `palm` frame stops the robot. A false stop is harmless; a late stop is not.
+- **Stop is asymmetric (approved):** one accepted `stop` or `palm` frame stops the robot. A false stop is harmless; a late stop is not. (Since 2026-12-10 only `stop` does.)
 - **Release is deliberate:** an emergency stop is latched and released only by an on-screen button, never by a gesture.
 - **Two hands:** if either shows stop, stop. Otherwise two different commands are a conflict and nothing runs.
 - **Disconnects:** the server stops the robot when the last browser disconnects; the browser shows it stopped when it loses the server.

@@ -75,11 +75,11 @@ stateDiagram-v2
 ```
 
 - `stopped` and `disconnected` are left only by Resume, and Resume goes to `idle`, so nothing moves by itself.
-- One accepted `stop` or `palm` frame stops the robot. There is no smoothing.
+- One accepted `stop` frame stops the robot. There is no smoothing.
 - A recognition failure stops a moving or paused robot.
-- No endpoint moves the robot yet; `activate` and `pause` are used by tests until the command engine exists.
+- Gesture and button commands are described in [robot_interaction.md](robot_interaction.md).
 
-**Open decision:** the design also maps `stop_inverted` to Stop, but the one-frame rule was approved for `stop` and `palm` only. So `stop_inverted` currently does **not** stop. Decide this with the command engine.
+`stop_inverted` returns the robot to the centre; only `stop` is a one-frame stop ([robot_interaction.md](robot_interaction.md)).
 
 ## Terms for the viva
 

@@ -4,9 +4,9 @@ Idle and active robots accept actions. An action (moving, rotating, an emotion,
 attention) ends by itself and returns to active; with no valid gesture for a
 while, the robot goes to idle. Pause freezes an action and Resume continues it.
 
-Stopped (and disconnected) is latched. A stop made by the Stop gesture is left by
-the next command gesture, or by `resume`, the on-screen button. A stop made by a
-button, and disconnected, are left only by `resume`.
+Stopped (and disconnected) is latched: every command is refused and only
+`resume`, the on-screen button, leaves it. It goes to idle, so the robot never
+starts moving by itself.
 """
 
 from __future__ import annotations
@@ -56,10 +56,10 @@ class RobotStateService:
     def status(self) -> RobotStatus:
         return self._status
 
-    def _set(self, state: RobotState, reason: str, force: bool = False, **changes) -> bool:
+    def _set(self, state: RobotState, reason: str, **changes) -> bool:
         before = self._status
         changes = {k: v for k, v in changes.items() if getattr(before, k) != v}
-        if state == before.state and not changes and not force:
+        if state == before.state and not changes:
             return False
         self._status = before.model_copy(update={
             **changes, "state": state, "latched": state in HALTED, "reason": reason,
@@ -78,9 +78,6 @@ class RobotStateService:
         with self._lock:
             self._ends_at = self._remaining = None
             if self._status.state == RobotState.STOPPED:
-                if self._status.reason.startswith("gesture:") and not reason.startswith("gesture:"):
-                    # The button was pressed too: gestures no longer release this stop.
-                    self._set(RobotState.STOPPED, reason, force=True)
                 return False
             return self._set(RobotState.STOPPED, reason, action=None, **changes)
 
@@ -156,15 +153,7 @@ class RobotStateService:
         name = NAMES[command]
         if command == "stop":
             self.stop(reason)
-            if reason.startswith("gesture:"):
-                return True, "Stopped. Show another gesture to continue."
             return True, "Stopped. Only the Resume button releases it."
-        if status.state == RobotState.STOPPED and status.reason.startswith("gesture:") \
-                and reason.startswith("gesture:"):
-            self._set(RobotState.IDLE, reason, action=None)
-            if command in ("pause", "resume_pause"):
-                return True, "Released"
-            status = self._status
         if status.latched:
             return False, f"{name} ignored: the robot is stopped. Press Resume robot."
         self._last_input = self._clock()
