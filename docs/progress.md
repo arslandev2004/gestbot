@@ -438,3 +438,12 @@ Added `docs/dhg_class_names.md` (names NOT verified: the authors' manuscript hos
 
 Added `dynamic_v2/freeze.py`, `scripts/freeze_dynamic_dataset.py` (`--dry-run`, `--freeze`, `--verify`; refuses overwrite; sealed files listed only), `scripts/build_background_candidates.py` and its output `artifacts/results/dynamic_background/` (544 candidates, all unverified), `apply_review` in `background.py`, `configs/dynamic_models.json` and `docs/dynamic_training_protocol.md` (preregistration), `docs/background_recording_protocol.md`, tests (`test_dynamic_v2_freeze.py` 11, `_background_candidates.py` 2, `_prereg.py` 2). Class names still unverified (authors' repository has none); `docs/dhg_class_names.csv` is an empty template. The real freeze has NOT been written; dry run on the real data passed. No data, extraction output, E8, command engine or application changed.
 
+## Task 14 — final freeze (2026-12-18)
+
+Decisions approved: G3, nested participant-based CV with a 4-fold inner loop, one validation comparison of the 12 configurations, 544 DHG candidates stay unverified, class identifiers stay `class_NN`, no training authorized. Preregistration finalised with dated ceilings (R2 background false-activation <= 0.05, R3 wrong-command <= 0.05, primary rule R2 then R3), validation restrictions documented, plan hash `015fc02bee7243a3` verified.
+
+* Local commit (not pushed): `c68437fd3c51cbb9bfc46eee501d04b136dd84b4`, code and configs hashed by the freeze; full suite 706 passed, 4 skipped.
+* Freeze written once, read-only: `data/processed/dynamic/all/dataset_freeze.json`, manifest hash `70a19ea56a825212709ad2e32bacdcb1053e8616dbb28c2150e19d6443c85e2c`; independent `--verify` identical; a second freeze refused; five development files and the datasets cross-checked with `sha256sum`. Sealed test: 324 + 324 files listed by name and size only, contents not opened.
+* Schema hashes: dyn-v1 `832f312a7c53bb0d`, dyn-v2 `120b147924d7727c`. Background manifest sha256 starts `ff4ddf6fceb9e65b` (544 unverified candidates; 120-window review sheet kept; no recordings made).
+* Caveat: Git may convert line endings on a fresh checkout (autocrlf warnings), which would change source-file hashes; verify on this working copy.
+
