@@ -1,0 +1,128 @@
+% Appendix: experiment report templates. ALL VALUE CELLS ARE INTENTIONALLY BLANK.
+% Fill only from stored result files; never from this template, the progress log or memory.
+% Matching blank CSV files: docs/report_templates/*.csv
+\chapter{Experiment Report Templates}
+\label{app:templates}
+
+Each table records the conditions that make a number reproducible: partition, model file or version, threshold, random seed, and date. A cell stays empty until the experiment has run. ``n/a'' means the quantity does not apply and is different from empty.
+
+\section{Model comparison}
+\begin{table}[ht]
+\centering\small
+\caption{Model comparison on \rule{2cm}{0.4pt} (partition) with \rule{2cm}{0.4pt} (dataset). Same rows, same inputs, same split for every model.}
+\label{tab:model-comparison}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Accuracy & Bal.\ acc. & Macro P & Macro R & Macro F1 & Det.-aware acc. \\
+\midrule
+Random Forest (E8) &  &  &  &  &  &  \\
+MLP &  &  &  &  &  &  \\
+SVM &  &  &  &  &  &  \\
+Dynamic: Random Forest &  &  &  &  &  &  \\
+Dynamic: SVM &  &  &  &  &  &  \\
+Dynamic: MLP &  &  &  &  &  &  \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+Paired difference to reference (95\% interval, percentage points): \rule{3cm}{0.4pt} \quad Seed(s): \rule{1.5cm}{0.4pt} \quad Date: \rule{2cm}{0.4pt}
+\end{table}
+
+\section{Confusion matrix}
+\begin{table}[ht]
+\centering\scriptsize
+\caption{Confusion matrix (rows: true class, columns: predicted class) for \rule{2cm}{0.4pt}. Counts, not percentages. Enter one column per class; the 27-class dynamic matrix should be placed as a figure.}
+\label{tab:confusion}
+\begin{tabular}{l|cccccc|c}
+\toprule
+True $\backslash$ Predicted & $c_1$ & $c_2$ & $c_3$ & $c_4$ & $c_5$ & $c_6$ & Row total \\
+\midrule
+$c_1$ &  &  &  &  &  &  &  \\
+$c_2$ &  &  &  &  &  &  &  \\
+$c_3$ &  &  &  &  &  &  &  \\
+$c_4$ &  &  &  &  &  &  &  \\
+$c_5$ &  &  &  &  &  &  &  \\
+$c_6$ &  &  &  &  &  &  &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Precision, recall and F1 per class}
+\begin{longtable}{lrccc}
+\caption{Per-class results for \rule{2cm}{0.4pt} (model) on \rule{2cm}{0.4pt} (partition).\label{tab:per-class}}\\
+\toprule
+Class & Support & Precision & Recall & F1 \\
+\midrule
+\endfirsthead
+\toprule
+Class & Support & Precision & Recall & F1 \\
+\midrule
+\endhead
+ &  &  &  &  \\
+ &  &  &  &  \\
+ &  &  &  &  \\
+ &  &  &  &  \\
+ &  &  &  &  \\
+\midrule
+Macro average & & & & \\
+Weighted average & & & & \\
+\bottomrule
+\end{longtable}
+
+\section{Cross-dataset evaluation}
+\begin{table}[ht]
+\centering\small
+\caption{Training on one dataset and evaluating on another. Report which classes the datasets share; classes missing from either side are excluded and listed.}
+\label{tab:cross-dataset}
+\begin{tabular}{llccccc}
+\toprule
+Trained on & Evaluated on & $n$ & Accuracy & Macro F1 & Hand detected (\%) & Shared classes \\
+\midrule
+ &  &  &  &  &  &  \\
+ &  &  &  &  &  &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Inference latency}
+\begin{table}[ht]
+\centering\small
+\caption{Latency in milliseconds. State the machine, power plan, background load, frames measured and whether a camera was used.}
+\label{tab:latency}
+\begin{tabular}{lccccc}
+\toprule
+Stage & Frames & Median & Mean & P95 & Max \\
+\midrule
+Capture to result (end to end) &  &  &  &  &  \\
+MediaPipe (worker) &  &  &  &  &  \\
+Landmark features &  &  &  &  &  \\
+Static classifier (E8) &  &  &  &  &  \\
+Movement detection &  &  &  &  &  \\
+Sequence feature building &  &  &  &  &  \\
+Dynamic classifier &  &  &  &  &  \\
+Command engine and robot &  &  &  &  &  \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+Frame rate (processed): \rule{1.5cm}{0.4pt} \quad Dropped frames (\%): \rule{1.5cm}{0.4pt} \quad Source: runtime diagnostics snapshot, file \rule{3cm}{0.4pt}
+\end{table}
+
+\section{False command activations}
+\begin{table}[ht]
+\centering\small
+\caption{False activations: robot commands issued when no intended gesture was shown. Define each scenario before measuring.}
+\label{tab:false-activations}
+\begin{tabular}{lccccc}
+\toprule
+Scenario & Minutes & Participants & False commands & Per minute & False stops \\
+\midrule
+Hand at rest in view &  &  &  &  &  \\
+Hand moving, no gesture intended &  &  &  &  &  \\
+Hand entering / leaving the view &  &  &  &  &  \\
+Everyday movement (e.g.\ drinking, scratching) &  &  &  &  &  \\
+With the movement gate &  &  &  &  &  \\
+Without the movement gate &  &  &  &  &  \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+Frame-level count (E8 alone, no command engine): \rule{2cm}{0.4pt} \quad Threshold: \rule{1.5cm}{0.4pt}
+\end{table}

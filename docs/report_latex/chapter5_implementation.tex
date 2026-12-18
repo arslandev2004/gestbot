@@ -1,0 +1,92 @@
+% Chapter 5: Implementation (LaTeX-ready section)
+\providecommand{\todo}[1]{\textbf{[TO BE COMPLETED: #1]}}
+
+\chapter{Implementation}
+\label{chap:implementation}
+
+\section{Technologies}
+\begin{table}[ht]
+\centering
+\caption{Software technologies (versions from \texttt{requirements.txt} and \texttt{frontend/package.json}).}
+\label{tab:tech}
+\begin{tabular}{p{4cm}p{9cm}}
+\toprule
+Area & Technology \\
+\midrule
+Language and tests & Python 3.11, \texttt{pytest} 9.1.1 \\
+Hand landmarks & MediaPipe 0.10.35 (Hand Landmarker, CPU) \\
+Image and video & OpenCV (contrib) 4.14.0.94 \\
+Numerics and data & NumPy 2.4.6, pandas 3.0.6 \\
+Machine learning & scikit-learn 1.9.1 (Random Forest, MLP, SVM, KNN), joblib 1.5.3 \\
+Plots & matplotlib 3.10.9 \\
+Server & FastAPI 0.167.0, Uvicorn 0.56.0, websockets 17.4 \\
+Front end & React 19.3.1, TypeScript 6.0.3, Vite 8.4.2, Tailwind CSS 4.3.5, Radix UI components, React Router 8.5.4 \\
+Front-end tests & Vitest 5.1.2, Testing Library, axe-core, ESLint 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Repository organisation}
+\begin{itemize}
+\item \texttt{src/gesturecontrol/}: the recognition library: \texttt{dataset} (annotation reading, quality assessment, splits), \texttt{vision} (camera, MediaPipe, sandbox), \texttt{features}, \texttt{models}, \texttt{evaluation}, \texttt{dynamic} (video extraction and temporal features), \texttt{movement}, \texttt{realtime} (sequence buffer, router, classifier interface), \texttt{diagnostics}, \texttt{utils}.
+\item \texttt{backend/app/}: the web service (\texttt{api}, \texttt{services}, \texttt{adapters}, \texttt{schemas}, \texttt{core}), outside the package copied into the sandbox.
+\item \texttt{frontend/src/}: the user interface (\texttt{features}, \texttt{components}, \texttt{lib}).
+\item \texttt{configs/}: every threshold and setting as JSON; \texttt{scripts/}: reproducible command-line steps; \texttt{tests/} and \texttt{backend/tests/}: automated tests; \texttt{docs/}: documentation.
+\end{itemize}
+Datasets, extracted landmarks, trained model files and private results are excluded from version control because the dataset licences leave redistribution of derived data unresolved (\texttt{docs/privacy.md}).
+
+\section{Static pipeline implementation}
+\paragraph{Data preparation.} \texttt{scripts/analyze\_dataset.py}, \texttt{assess\_quality.py}, \texttt{extract\_landmarks.py} and \texttt{make\_splits.py} read the annotations, assess quality, run MediaPipe on the dataset images in the sandbox and write the frozen split. Splits are refused if inputs or settings change after freezing.
+
+\paragraph{Models.} \texttt{scripts/train\_random\_forest.py}, \texttt{run\_experiments.py}, \texttt{run\_svm\_knn.py}, \texttt{train\_mlp.py} and \texttt{compare\_models.py}. A model file is accompanied by metadata with its SHA-256, feature fingerprint, class order and library version; the loader refuses a file that does not match, because joblib files can execute code on loading and must only be created locally.
+
+\paragraph{Performance engineering.} A profiling study found that scikit-learn's per-tree parallel-job overhead dominated forest inference even with one job. Calling the trees directly, in the same order, reduced the forest's median time in the pipeline from 18.2\,ms to 1.7\,ms with probabilities identical on all 4\,937 validation and 23\,059 training hands (\texttt{docs/model.md}). The remaining per-frame cost is dominated by MediaPipe (median 47\,ms in a webcam run). The 20\,fps and 100\,ms targets were not met in the recorded runs (about 11 to 16 fps depending on the run). \todo{final live measurement}
+
+\section{Backend}
+\texttt{CameraSessionService} owns the capture thread and the processing loop; \texttt{RecognitionService} converts hands into predictions; \texttt{CommandService} applies the command rules; \texttt{RobotStateService} holds robot state and refuses disallowed commands; \texttt{EventManager} fans events out to WebSocket clients with bounded queues. A failure of recognition or the camera stops an engaged robot and does not resume it automatically. The server listens on the loopback address only and checks the \texttt{Host} and \texttt{Origin} headers; an access token was removed at the owner's request, so any program on the same computer can connect (\texttt{docs/backend\_security.md}).
+
+\section{Front end}
+The studio page shows the camera preview with landmarks, the current prediction, the decision of the command engine and a one-second performance summary, and the robot page shows the simulated robot. Values that are not measured are shown as ``Not measured'' rather than zero.
+
+\section{Dynamic pipeline implementation}
+\paragraph{Acquisition and extraction.} \texttt{scripts/download\_dynamic.py} downloads and verifies the dataset; \texttt{scripts/extract\_dynamic.py} reads the videos from the archive, runs the sandboxed video-mode landmarker and writes per-video landmark files, per-video feature files and an append-only ledger (\texttt{videos.csv}), and a \texttt{run.json} summary when it completes. Extraction measured 60.9\,ms per frame on average (decoding and resizing 19.3, MediaPipe and pipe 39.4, the rest about 2\,ms). A proposal to overlap decoding with detection and to run several processes was written but \emph{not} implemented (\texttt{docs/extraction\_optimization\_proposal.md}); extraction continues with the original implementation.
+
+\paragraph{Analysis.} \texttt{scripts/analyze\_dynamic.py} verifies the extraction (\texttt{verify}, optionally recomputing a sample of feature files), builds the movement-annotation tables (\texttt{build}) and selects movement thresholds on training participants (\texttt{thresholds}). Writes into the extracted data are refused by the analysis code and the sealed participants are blocked by an audit hook.
+
+\paragraph{Real-time components.} \texttt{realtime/sequence.py}, \texttt{router.py} and \texttt{dynamic\_classifier.py} implement the buffer, the router and the classifier interface. They are pure Python without camera or backend imports so that they are testable without hardware.
+
+\paragraph{Diagnostics.} \texttt{diagnostics/monitor.py}: see Section~\ref{sec:pipeline} of Chapter~\ref{chap:design}.
+
+\section{Testing}
+\begin{table}[ht]
+\centering
+\caption{Automated test status reported at the time of writing.}
+\label{tab:tests}
+\begin{tabular}{lr}
+\toprule
+Suite & Result \\
+\midrule
+Python (\texttt{backend/tests} and \texttt{tests}) & 644 passed, 4 skipped \\
+Front end (Vitest) & 58 passed \\
+Front-end type check and lint & passed \\
+\bottomrule
+\end{tabular}
+\end{table}
+The 4 skipped tests need the sandbox and are run separately by \texttt{scripts/run\_tests\_isolated.py}. The dynamic components are covered by synthetic tests: dynamic features and extraction helpers (13 tests), movement detection (49), the sequence buffer (23), the router including eight STOP-policy tests (39), and runtime diagnostics (36). Synthetic tests show that the code behaves as specified; they do not show recognition accuracy.
+
+\section{What is and is not operational}
+\begin{description}
+\item[Operational:] webcam capture; sandboxed MediaPipe; static recognition of 18 gestures plus no-gesture with Random Forest E8; the command engine; the virtual robot; the web application.
+\item[Implemented and tested, not connected:] movement detection, sequence buffer, recognition router, dynamic classifier interface, runtime diagnostics.
+\item[Not yet available:] a trained dynamic classifier; dynamic recognition in the application; the dynamic command adapter; live measurements of the router; the final test-set evaluation.
+\end{description}
+
+\section{Limitations}
+\begin{itemize}
+\item The static model was trained on still images and evaluated on a validation partition; the test partition is unopened and live false-activation rates are unmeasured.
+\item Validation figures for models chosen on validation are slightly optimistic.
+\item The model depends on MediaPipe finding the hand; undetected hands cap the detection-aware accuracy near 0.83.
+\item Probabilities are vote shares, not calibrated confidences.
+\item Measured frame rates are below the original targets.
+\item Wrist movement does not identify gestures; gestures with a still wrist are invisible to the movement gate.
+\end{itemize}

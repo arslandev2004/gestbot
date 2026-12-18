@@ -1,0 +1,195 @@
+{
+ "status": "PREREGISTRATION v1, approved 2026-12-18 (decisions below). Written before any model is trained. Nothing here has been run; no training is authorized yet.",
+ "plan_hash": "015fc02bee7243a3",
+ "plan_hash_covers": "conditions (names hash, widths), models and search spaces, labels, seed, folds, metrics, planned comparisons (dynamic_v2/experiment.py)",
+ "research_questions": {
+  "RQ1": "Does dyn-v2 (B) classify the 27 gestures plus background better than dyn-v1 (A) on unseen participants?",
+  "RQ2": "Do the finger-derivative columns help (B vs C)?",
+  "RQ3": "Do the explicit orientation columns help (B vs D)?",
+  "RQ4": "Does a classifier trained with unverified DHG outside-annotation candidates fire falsely on background windows of unseen participants, and does that differ between A and B?"
+ },
+ "primary_hypothesis": "B has a higher participant-level macro F1 than A (alternative hypothesis; two-sided interval). Tested within each of the three model families; Holm correction over the three families. No numeric margin is set in advance.",
+ "secondary": [
+  "B vs C",
+  "B vs D",
+  "per-class precision/recall",
+  "segments shorter than 32 frames versus longer",
+  "duration added as an input to all four conditions"
+ ],
+ "exploratory": "anything not listed here is labelled exploratory in the report",
+ "data": {
+  "classes": "class_01..class_27 plus background 0 (names unverified)",
+  "train": "13 participants, 1053 gestures + 446 unverified candidates",
+  "validation": "4 participants, 324 + 98",
+  "sealed_test": "4 participants, 324 gestures; opened once (section sealed_test_protocol)",
+  "background_status": "all 544 windows are unverified candidates (confirmation rule_only) unless a reviewed decision exists in the review sheet; consented recordings do not exist"
+ },
+ "conditions": {
+  "A": {
+   "label": "dyn-v1",
+   "columns": 104
+  },
+  "B": {
+   "label": "dyn-v2",
+   "columns": 144
+  },
+  "C": {
+   "label": "dyn-v2 without finger features",
+   "columns": 106
+  },
+  "D": {
+   "label": "dyn-v2 without orientation features",
+   "columns": 141
+  }
+ },
+ "models": {
+  "random_forest": {
+   "library": "sklearn.ensemble.RandomForestClassifier",
+   "fixed": {
+    "n_estimators": 300,
+    "class_weight": "balanced",
+    "n_jobs": 1
+   },
+   "search": {
+    "max_depth": [
+     null,
+     20
+    ],
+    "min_samples_leaf": [
+     1,
+     3
+    ]
+   },
+   "preprocess": "none"
+  },
+  "svm": {
+   "library": "sklearn.svm.SVC",
+   "fixed": {
+    "kernel": "rbf",
+    "class_weight": "balanced",
+    "probability": true
+   },
+   "search": {
+    "C": [
+     1,
+     10
+    ],
+    "gamma": [
+     "scale"
+    ]
+   },
+   "preprocess": "RobustClipper then StandardScaler, fitted on the training fold only"
+  },
+  "mlp": {
+   "library": "sklearn.neural_network.MLPClassifier",
+   "fixed": {
+    "hidden_layer_sizes": [
+     256,
+     128
+    ],
+    "early_stopping": true,
+    "max_iter": 300
+   },
+   "search": {
+    "alpha": [
+     0.0001,
+     0.01
+    ]
+   },
+   "preprocess": "RobustClipper then StandardScaler, fitted on the training fold only"
+  }
+ },
+ "evaluation": {
+  "outer": "leave-one-participant-out over the 13 training participants",
+  "inner_for_hyperparameters": "GroupKFold(4) by participant inside each outer training set, seed 42",
+  "seed": 42,
+  "validation_use": "one look at all 12 cells after the configuration is chosen; reported, never used to tune; then the configuration and threshold are frozen",
+  "validation_looks_allowed": 1,
+  "final_refit": "train + validation (17 participants) with the frozen configuration; no re-tuning",
+  "validation_comparison_restrictions": [
+   "Exactly one look, at all 12 cells (4 conditions x 3 model families), after hyperparameters and the threshold are fixed from training data",
+   "Validation participants (5, 8, 13, 21) are not used for fitting, hyperparameter search, threshold choice, feature scaling or class weights before that look",
+   "Nothing is changed in response to the validation result: no re-tuning, no new threshold, no dropped or added cell; all 12 cells are reported",
+   "The comparison is reported as paired differences with participant-bootstrap intervals; with 4 participants it is descriptive and cannot establish significance",
+   "A second look, or a look at a subset, is a deviation written in docs/progress.md before it is run",
+   "Validation background windows are unverified candidates; their false-activation rate is reported with that caveat",
+   "The sealed test is not touched by this comparison"
+  ]
+ },
+ "metrics": [
+  "macro_f1",
+  "accuracy",
+  "balanced_accuracy",
+  "per_class_precision_recall",
+  "confusion_matrix",
+  "inference_latency_ms",
+  "false_command_activation_rate",
+  "background_false_activation_rate"
+ ],
+ "model_selection": {
+  "hyperparameters": "per cell, the combination with the highest mean inner macro F1; ties go to the simpler setting (smaller max_depth, smaller C or alpha)",
+  "candidate_for_use": "the cell with the highest mean outer macro F1 over the 13 training participants; if cells are within one bootstrap standard error of each other, prefer fewer columns, then lower inference latency",
+  "no_numeric_acceptance_target": "no accuracy or F1 target is set; the only numeric limits are the threshold ceilings in decision_note"
+ },
+ "threshold": {
+  "kind": "one global confidence threshold",
+  "chosen_from": "training out-of-fold predictions only",
+  "candidate_rules": [
+   "R1: maximise macro F1 of accepted predictions with rejections counted as errors (reported only)",
+   "R2: background false-activation rate <= 0.05 on training out-of-fold background windows",
+   "R3: wrong-command rate <= 0.05 among accepted gesture predictions"
+  ],
+  "rule_selected": "R2 then R3 with ceilings 0.05 and 0.05 (decision note dated 2026-12-18)"
+ },
+ "background_evaluation": {
+  "unit": "window",
+  "false_activation": "share of background windows ending with an accepted gesture prediction",
+  "reported_by": [
+   "all candidates",
+   "reviewed-only subset when it exists",
+   "subtype",
+   "participant"
+  ],
+  "interval": "participant-cluster bootstrap, 2000 resamples, seed 42",
+  "also": "activity-signal false activation (dynamic_v2/evaluation.py) over a threshold sweep",
+  "caveat": "candidates are not verified negatives; a high false-activation rate may reflect gestures hidden in them"
+ },
+ "sealed_test_protocol": [
+  "Preconditions: dataset_freeze.json exists and verifies; this file's hash is in it; configuration and threshold frozen; validation looks used <= 1; Task 06 gate G1-G9 done; your written approval",
+  "Check the sealed listing hash equals the freeze listing hash (names and sizes only)",
+  "Refit on train + validation with the frozen configuration",
+  "Open the 324 sealed files once with a logged script; compute every metric of the plan; save raw predictions",
+  "Report all results, whatever they are; no second evaluation, no change of model or threshold afterwards",
+  "A code defect found afterwards is reported as a deviation and the sealed test is regarded as spent"
+ ],
+ "deviations": "any departure from this file is written in docs/progress.md with the date and the reason before the affected result is reported",
+ "not_included": [
+  "LSTM/GRU",
+  "data augmentation",
+  "resampling of classes (class_weight balanced only)",
+  "hand-picked examples"
+ ],
+ "decision_note": {
+  "date": "2026-12-18",
+  "recorded_by": "the researcher's decisions of Task 14, entered here before any training result exists",
+  "threshold_ceilings": {
+   "R2_background_false_activation_rate_max": 0.05,
+   "R3_wrong_command_rate_max": 0.05,
+   "R2_definition": "share of training out-of-fold background windows that end with an accepted gesture prediction",
+   "R3_definition": "share of accepted predictions on gesture windows whose class is wrong"
+  },
+  "primary_rule": "R2 then R3: the lowest confidence threshold whose training out-of-fold rates satisfy BOTH ceilings; if none does, the preregistered outcome is 'no threshold qualifies' and nothing is mapped to a command. R1 is reported only.",
+  "ceilings_chosen_before": "any model output, any validation look and any sealed-test access",
+  "caveat": "background windows are unverified candidates, so the measured R2 rate may be inflated by gestures hidden in them; it is reported for all candidates and for the reviewed subset if one exists"
+ },
+ "approvals": {
+  "date": "2026-12-18",
+  "G3_task05_corrections": "approved",
+  "nested_participant_cv": "approved",
+  "inner_folds": "4 (GroupKFold by participant)",
+  "validation_comparison": "one look at all 12 configurations approved",
+  "background_candidates": "the 544 DHG candidates remain unverified and are not genuine background training examples",
+  "class_names": "all 27 classes keep class_01..class_27 until verified against the original publication",
+  "training": "NOT authorized yet"
+ }
+}

@@ -1,0 +1,21 @@
+{
+  "dataset": {
+    "name": "Dataset for Dynamic Hand Gesture Recognition Systems",
+    "authors": "Fronteddu, Porcu, Floris, Atzori (University of Cagliari)",
+    "doi": "10.21227/43mn-bb52",
+    "source": "https://zenodo.org/records/16040322",
+    "licence": "CC BY 4.0",
+    "archive": "data/raw/dhg/hand_gesture_dataset_videos.zip",
+    "archive_bytes": 22909383561,
+    "archive_md5": "b01233f176d0e8e51643dd3cd8b571d5",
+    "timing": "data/raw/dhg/hand_gesture_timing_stats.csv",
+    "classes": 27,
+    "participants": 21,
+    "takes": 3
+  },
+  "output": "data/processed/dynamic",
+  "split": {"seed": 42, "train": 13, "validation": 4, "test": 4},
+  "pilot": {"videos_per_class": 2},
+  "frame": {"width": 640, "height": 360, "reset_frames": 2},
+  "features": {"version": "dyn-v1", "steps": 32}
+}

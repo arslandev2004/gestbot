@@ -1,0 +1,105 @@
+% Chapter 3: Materials and Methodology  (LaTeX-ready section; not a replacement for any existing chapter)
+% Requires: booktabs, longtable, graphicx, hyperref (or url). Statements are tied to repository evidence in README.md.
+% Every number comes from a stored document or configuration; \todo marks values that do not exist yet.
+\providecommand{\todo}[1]{\textbf{[TO BE COMPLETED: #1]}}
+
+\chapter{Materials and Methodology}
+\label{chap:methodology}
+
+\section{Overview}
+The project recognises hand gestures from a laptop webcam and uses them to command a virtual two-dimensional robot. Two kinds of gestures are treated. \emph{Static} gestures are recognised from a single frame. \emph{Dynamic} gestures involve hand movement over time and are recognised from a sequence of frames. At the time of writing, the static pipeline is implemented and evaluated on a validation partition; the dynamic pipeline is under construction and has produced no classifier and no accuracy figure.
+
+\section{Datasets}
+\subsection{Static gestures: HaGRID sample}
+Static gestures use a 30\,000-image, reduced-resolution sample of HaGRID version~1 \cite{Kapitanov_2024_WACV}, distributed by a third party through Hugging Face (revision \texttt{40b00da8\ldots}). The archive is 1\,009\,688\,861 bytes with SHA-256 \texttt{575efb79\ldots 34861}, identical to the value published by the host (\texttt{docs/dataset.md}).
+The sample contains 31\,833 images with 38\,884 annotated hands in 18 gesture classes plus an additional label \texttt{no\_gesture} for a second hand that is not showing a target gesture. After quality assessment 38\,883 hands were included and one was held for review; none was excluded. Target classes contain between 1\,732 and 1\,855 hands (ratio 1.07); \texttt{no\_gesture} contains 7\,051.
+
+\paragraph{Licence and approval.} HaGRID is distributed under its own ``public license with attribution and conditions reserved'', which is not a Creative Commons licence and grants no privacy or publicity rights over the photographed people. The project therefore does not publish images, annotations or participant identifiers. The project plan named an IEEE DataPort dataset; the use of HaGRID is a proposed alternative whose approval by the supervisor is recorded as pending in \texttt{docs/dataset.md}. \todo{record the supervisor's decision}
+
+\paragraph{Quality assessment.} Every image and annotation was checked without modification (missing or malformed records, unreadable images, duplicate files and identifiers, invalid boxes). No such defect was found. Forty-six groups of near-identical images (120 hands) were identified by a difference hash, and warning flags (small hand, clipped box, dark image, \ldots) were attached to 9\,327 hands without removing them (\texttt{src/gesturecontrol/dataset/quality.py}).
+
+\subsection{Static gestures: split}
+Participants appear many times in HaGRID (median one image, maximum 86 per identifier), and some different identifiers appear to show the same person. The split is therefore by \emph{split group}, which merges identifiers linked by six manually reviewed same-person links (\texttt{configs/same\_person\_links.json}), not by image. A greedy, group-wise stratification (\texttt{greedy-group-stratification-v1}, seed 42, ratios 0.70/0.15/0.15, \texttt{configs/split.json}) assigns each group to one partition so that every class and hand-size band stays close to its target. Table~\ref{tab:static-split} gives the resulting sizes. No group, participant, image or sample is in two partitions.
+
+\begin{table}[ht]
+\centering
+\caption{Static gesture split (usable hands are those where MediaPipe found the hand and features are valid).}
+\label{tab:static-split}
+\begin{tabular}{lrrr}
+\toprule
+ & Train & Validation & Test (sealed) \\
+\midrule
+Usable hands & 23\,059 & 4\,937 & 4\,940 \\
+Annotated hands & 27\,214 & 5\,834 & 5\,835 \\
+Failed extractions & 4\,155 & 897 & 895 \\
+Split groups & 5\,682 & 1\,140 & 1\,147 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The test partition has not been used. Software guards (\texttt{splits.load\_partition} serves only train and validation; \texttt{load\_final\_test} requires an explicit confirmation) enforce this, but they are not access control. Because unknown same-person overlaps may remain, results are not guaranteed to be person-independent.
+
+\subsection{Dynamic gestures: DHG dataset}
+Dynamic gestures use the \emph{Dataset for Dynamic Hand Gesture Recognition Systems} (Fronteddu, Porcu, Floris and Atzori, University of Cagliari; DOI 10.21227/43mn-bb52; Zenodo record 16040322; licence CC~BY~4.0). It contains 1\,701 videos, being 27 gesture classes performed by 21 participants in 3 takes each, recorded at $1920\times1080$ and 30 frames per second, about 120 frames per video. The 22\,909\,383\,561-byte archive was verified against its published MD5 (\texttt{b01233f176d0e8e51643dd3cd8b571d5}). Each video has timing annotations for the gesture; a timing table is distributed with the dataset (\texttt{configs/dynamic\_gestures.json}).
+
+The dataset documentation names classes by number only. In this report the classes are called \texttt{class\_01} to \texttt{class\_27}, and no gesture names are given. \todo{names, if the authors' article provides them}
+
+\paragraph{Participant-level split.} Participants are assigned to partitions, never individual videos: 13 participants for training (1\,053 videos), 4 for validation (324) and 4 sealed for the final test (324), with seed 42. The sealed participants are blocked from reading by an audit hook installed in the analysis scripts (\texttt{scripts/analyze\_dynamic.py}).
+
+\paragraph{Datasets considered and rejected.} A virtual-reality gesture dataset was investigated and found unusable for this project (\texttt{docs/vr\_dataset\_investigation.md}).
+
+\section{Hand landmark extraction}
+Hand landmarks are obtained with MediaPipe Hand Landmarker (package \texttt{mediapipe} 0.10.35; model \texttt{hand\_landmarker.task}, float16, 7\,819\,105 bytes, Apache-2.0, SHA-256 verified before use). Settings (\texttt{configs/hand\_landmarker.json}): CPU delegate, at most two hands, minimum detection, presence and tracking confidence 0.5. For each hand the model returns 21 landmarks with $x$ and $y$ normalised by image width and height and a relative depth $z$, together with a predicted handedness.
+
+Dataset images are processed in \emph{image} mode; the live application and the dynamic videos use \emph{video} mode, which tracks the hand between frames. The static classifier was trained on image-mode landmarks and used on video-mode landmarks, a mismatch that is listed as a limitation and has not been quantified. Detection runs in a separate process with no network access (Section~\ref{sec:sandbox}).
+
+\section{Static feature extraction}
+\label{sec:static-features}
+\paragraph{Normalisation (\texttt{wrist-palm-v1}).} Landmarks are converted to pixel scale ($x\cdot W$, $y\cdot H$, $z\cdot W$), translated so the wrist (landmark 0) is the origin, and divided by the palm size, defined as the mean three-dimensional distance from the wrist to the four finger knuckles (landmarks 5, 9, 13, 17). The result is 63 values. No rotation is applied, because gestures such as \texttt{peace} and \texttt{peace\_inverted} differ by orientation, and no left--right reflection is applied at this stage (\texttt{src/gesturecontrol/features/normalization.py}).
+
+\paragraph{Geometry features (\texttt{geom-v1}).} Thirty-three values are derived from the 63 coordinates: 14 distances (adjacent fingertips, thumb relations, wrist to each fingertip), 5 finger-straightness ratios, 10 joint angles divided by $\pi$ and 4 angles between neighbouring fingers (\texttt{features/geometry\_features.py}).
+
+\paragraph{Left-hand mirroring.} When MediaPipe predicts a left hand, the $x$ coordinates are negated so that both hands share one geometry. The final classifier input is therefore $63+33=96$ values, defined by a fingerprint (\texttt{9043d3b02c2acffc}) stored with the model and verified at load time.
+
+\section{Static classification methodology}
+\subsection{Random Forest baseline}
+The baseline is a scikit-learn Random Forest of 100 trees (Gini, unlimited depth, $\sqrt{p}$ features per split, bootstrap, no class weights, seed 42; \texttt{configs/random\_forest.json}) trained on the 63-value features of the training partition only. Class probabilities are the average of tree votes and are not calibrated.
+
+\subsection{Candidate experiments and the deployed model E8}
+Eight variants (E1 to E8) of the baseline, seven with a single change and E8 combining two of them, were compared on the validation partition under rules fixed beforehand (\texttt{configs/experiments.json}): leaf size, depth limit, 200 trees, added geometry features, left-hand mirroring, a handedness flag and balanced class weights. E4 (geometry) and E5 (mirroring) improved validation macro-F1 with paired group-bootstrap intervals above zero; E8 combines both. E8 (\texttt{random\_forest\_exp\_e8\_v1}) is the model used by the application. Because the candidates were selected on the validation rows that also score them, their validation figures are slightly optimistic (\texttt{docs/model.md}).
+
+\subsection{Rejection threshold}
+A prediction whose top class share is below 0.80 is reported as ``uncertain'' and produces no command. The value was chosen on validation data and is not calibrated; a live check is still pending.
+
+\subsection{MLP, SVM and k-nearest-neighbour comparison}
+To check whether another model family is preferable, a multilayer perceptron (96 inputs, standard scaling, one hidden layer of 128 units, 14\,867 weights), a radial-basis SVM and a k-nearest-neighbour classifier were trained on the same rows and inputs as E8 (\texttt{docs/mlp\_comparison.md}, \texttt{docs/svm\_knn\_comparison.md}). The MLP was selected by five-fold cross-validation grouped by split group inside the training partition, with early stopping on held-out groups; the SVM and KNN were selected on validation. Comparison uses paired group-bootstrap intervals. The application continues to use E8; no replacement has been decided.
+
+\subsection{Evaluation measures}
+Accuracy, macro-averaged precision, recall and F1, balanced accuracy, per-class scores and the confusion matrix, and, because the classifier only sees hands that MediaPipe detects, a detection-aware accuracy that counts undetected hands as errors. Results are in Chapter~\ref{chap:results}; templates for further experiments are in Appendix~\ref{app:templates}.
+
+\section{Dynamic feature extraction}
+\label{sec:dynamic-features}
+Videos are decoded sequentially, resized to $640\times360$, and passed through the same sandboxed video-mode landmarker; two black frames are inserted between videos to reset tracking (\texttt{configs/dynamic\_gestures.json}). From the annotated gesture window each video yields a sequence of 32 time steps, chosen by timestamp so that clips recorded at different frame rates look alike. Every step holds 104 values (feature schema \texttt{dyn-v1}, \texttt{src/gesturecontrol/dynamic/features.py}):
+
+\begin{itemize}
+\item 63 normalised landmark coordinates and 33 geometry values, computed by the same code as the static features;
+\item wrist displacement from its first detected position in palm sizes ($x$, $y$) and the logarithm of the palm size relative to its median (approach or retreat);
+\item the per-second change of these three quantities;
+\item a flag stating whether a hand was found in the step, and a flag for the right hand.
+\end{itemize}
+
+A step without a hand is all zeros with the detection flag at zero. Nothing is mirrored, because mirroring would exchange left and right movements. When several hands are present the followed hand is the largest in the first frame and afterwards the one whose wrist is nearest to the previous position.
+
+A pilot extraction of 54 videos found the hand in 99.9\% of gesture frames with no detector errors, at about 10.7\,s per video (\texttt{docs/dynamic\_pilot.md}); on the full extraction the first 690 videos averaged 7.3\,s per video. \textbf{The full extraction was still running when this chapter was written}; no temporal dataset has been frozen. \todo{final extraction totals from \texttt{run.json}}
+
+\section{Movement detection methodology}
+\label{sec:movement-method}
+The movement detector (\texttt{src/gesturecontrol/movement/}) measures whether the followed hand is moving. Its input is the wrist position and palm size of the followed hand; speed is displacement per palm size per second, which makes it independent of camera distance and frame rate. Speed is averaged over 100\,ms. A hysteresis rule starts a movement at a speed threshold and ends it when the speed stays below half of that threshold for 200\,ms. A hand missing for up to 150\,ms keeps the state. A movement lasting 250\,ms becomes a ``candidate'', meaning ``long enough to be worth classifying''.
+
+\textbf{The detector measures hand movement, not gestures.} On the pilot, wrist speed in annotated gesture frames exceeded that in other frames with probability 0.58 (area under the ROC curve; 0.5 is chance), and in 11 of 27 pilot classes the wrist moved during less than 30\% of the annotated frames. Movement is therefore used only as a gate for the static classifier; gesture identity is left to the dynamic classifier. Thresholds are to be chosen on training participants only, with validation participants measured once for the chosen setting (\texttt{docs/movement\_detection.md}); the full-dataset analysis has not been run, and the default values in \texttt{configs/movement.json} are untuned starting values. \todo{chosen thresholds and validation figures}
+
+\section{Planned dynamic evaluation}
+Following the approved plan (\texttt{docs/task06\_checklist.md}): grouped cross-validation on the training participants for model selection, the validation participants for independent checks, a frozen configuration and rejection threshold, a final fit on training plus validation participants, and a single opening of the four sealed test participants. Candidate models are Random Forest, SVM and MLP. Reported measures: macro F1, accuracy, balanced accuracy, per-class precision and recall, confusion matrix, inference latency and false command activation rate. No numeric acceptance targets are set before the results are reviewed. \todo{all dynamic results}
+
+\section{Software and hardware environment}
+Windows~11, Python 3.11, an Intel Core i5-1135G7 (4 cores, 8 threads) with 16\,GB of memory and no GPU. Libraries: \texttt{mediapipe} 0.10.35, \texttt{opencv-contrib-python} 4.14.0.94, \texttt{numpy} 2.4.6, \texttt{pandas} 3.0.6, \texttt{scikit-learn} 1.9.1, \texttt{matplotlib} 3.10.9, \texttt{joblib} 1.5.3, \texttt{pytest} 9.1.1, \texttt{fastapi} 0.167.0, \texttt{uvicorn} 0.56.0 (\texttt{requirements.txt}; exact transitive versions in \texttt{requirements.lock.txt}).

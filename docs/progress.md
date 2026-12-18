@@ -369,3 +369,72 @@ Full write-up: [docs/mlp_comparison.md](mlp_comparison.md).
 - MLP (96-128-19) selected by group cross-validation on training rows only; validation accuracy 0.9755, macro F1 0.9733, not distinguishable from E8.
 - Recommendation: keep E8. The deployed model, existing model files and sealed test set are untouched.
 - Checks: Python 484 passed, 4 skipped (sandbox tests).
+
+## Task 04: dynamic dataset pilot (2026-12-17)
+
+Full write-up: [docs/dynamic_pilot.md](dynamic_pilot.md).
+
+- 54 pilot videos (no test participants): hand found in 99.9% of gesture frames; E8 would issue a command during 30% of dynamic gestures and `stop` halts in 7% of videos.
+- New: `dynamic/` package, dyn-v1 temporal features, downloader, extractor, interference report. No training; E8 and the live application unchanged.
+- The full archive was downloaded and verified (size and MD5 match Zenodo).
+
+## Task 05 preparation (2026-12-18)
+
+Prepared while the full DHG extraction was running (not touched). Nothing committed or pushed; no model trained; sealed-test data never opened.
+
+- New: `src/gesturecontrol/movement/`, `configs/movement.json`, `scripts/analyze_dynamic.py`, `tests/test_movement.py`, [movement_detection.md](movement_detection.md), [task05_commands.md](task05_commands.md), [vr_dataset_investigation.md](vr_dataset_investigation.md), [report_content.md](report_content.md).
+- Only the 54-video pilot was analysed (code check). Full-dataset verification, datasets and thresholds are **Pending** until the extraction ends.
+- VR dataset: subscription required, 3.92 MB of CSV, five unnamed classes, no landmarks or video: not suitable.
+
+## Task 06 preparation (2026-12-18)
+
+Prepared while the DHG extraction was running (not touched). Nothing committed or pushed; no model trained; E8, the command engine and the robot are unchanged.
+
+- New: `src/gesturecontrol/realtime/` (sequence buffer, router, classifier interface), `configs/realtime_dynamic.json`, `configs/dynamic_commands.json` (empty mapping), `tests/test_realtime_sequence.py`, `tests/test_realtime_router.py`, [realtime_architecture.md](realtime_architecture.md).
+- Not connected to the application. No dynamic classifier exists: the placeholder returns "unavailable". All limits are provisional.
+
+## Task 05 corrections and Task 06 readiness (2026-12-18)
+
+Nothing committed or pushed; extraction, E8 and the command engine untouched; sealed test never opened; no model trained.
+
+- **Decision:** STOP stays instant, also while the hand moves ([stop_safety_policy.md](stop_safety_policy.md)).
+- **Movement analysis corrected:** the old "hit" counted a candidate already running at the window start; frames without a hand were counted as not moving; NaN input could corrupt the detector; `selection_score` crashed without usable videos; path length crossed gaps. Now `no_hand`, `stationary` and `moving` are separate, onset and carry-over are separate, validation is measured once for the chosen setting. See [movement_detection.md](movement_detection.md). Pilot numbers are a code check only.
+- **Pipeline:** `complete` needs `run.json`, a ledger row per output and an empty `tmp/`; stored features are recomputed on a sample; datasets are staged and never overwritten; reports are not replaced without `--overwrite-reports`; outputs cannot be written into extraction folders.
+- **Plan:** [dynamic_classifier_plan.md](dynamic_classifier_plan.md) (RF, SVM, MLP, participant-grouped evaluation, calibration, threshold, one-time test). Training is **Pending** until the extraction and Task 05 analysis are done.
+
+## Task 06 checklist (2026-12-18)
+
+Decisions approved: metrics set, train-CV / validation checks / freeze / refit on train + validation / one sealed-test run, Random Forest, SVM and MLP only, `class_01` to `class_27`, STOP instant. [task06_checklist.md](task06_checklist.md) lists the gate (nothing is trained until the extraction, Task 05 and the dataset freeze are done) and every implementation and documentation item. All items are **Pending**.
+
+## Task 07 — runtime diagnostics (standalone, uncommitted)
+
+Added `src/gesturecontrol/diagnostics/` (thread-safe `Diagnostics`, `DiagnosticsSnapshot`, `RecognitionMode`) and `tests/test_diagnostics.py`, plus `docs/runtime_diagnostics.md`. Reuses the grabber's frame numbers and `perf_counter` capture stamps; unmeasured values are `None`. Not connected to the backend. No extraction, E8, movement, command-engine or dependency changes.
+
+## Task 08 — architecture audit and graduation documentation (documents only, uncommitted)
+
+Added `docs/architecture_audit.md` (pipeline diagram, component register with integrated / isolated / pending status), `docs/integration_readiness.md` (exact hooks, blockers B1 to B8, order), `docs/report_latex/` (chapters 3 to 5 and an experiment-template appendix as LaTeX-ready sections, plus an evidence index) and `docs/report_templates/` (blank CSV headers). No code, configuration, extraction, E8 or command-engine change; nothing trained; no webcam or sandbox worker started; the existing report did not exist, so nothing was overwritten.
+
+## Task 10 — dynamic feature quality and architecture review (documents and analysis outputs only, uncommitted)
+
+Investigated dyn-v1 on 663 finished training videos (classes 1 to 17). Findings: 61% of segments have fewer than 32 frames; every non-initial zero velocity (4,425 steps, with 663 first-step zeros = 24.06% of steps) is a repeated frame; all 69 extreme velocities (above 20 palm/s) are in short segments and inflated by the step interval, most are real fast motion; the default wrist-speed detector labels only about 20% of frames of classes 13 to 15 as moving. New: `docs/dynamic_feature_quality_review.md`, `docs/dynamic_architecture_recommendations.md`, `docs/task06_experiment_plan.md`; analysis scripts and outputs in `artifacts/results/dynamic_quality/`. dyn-v1, extraction outputs, E8, the command engine and the application were not changed; no model trained; no sealed-test or validation file opened.
+
+## Task 11 — dyn-v2 preparation (experimental, separate, uncommitted)
+
+New package `src/gesturecontrol/dynamic_v2/` (schema, features, activity, scaling, background, evaluation), `configs/dynamic_v2.json` (provisional), tests `tests/test_dynamic_v2_{features,activity,background}.py`, docs `docs/dyn_v2_design.md` and `docs/dynamic_background_data.md`, updates to the experiment plan and recommendations, and a guarded read-only smoke check in `artifacts/results/dynamic_v2_smoke/` (801 finished training videos, 0 failed; short segments: zero-velocity steps 36.4% in dyn-v1, 0% in dyn-v2). dyn-v1, extraction, E8 and the command engine were not changed; nothing trained or tuned; no sealed-test data opened; no worker or webcam started; no recording made.
+
+## Task 12 — dynamic model experimental readiness (framework only, uncommitted)
+
+Added `dynamic_v2/{experiment,readiness,reporting}.py`, `scripts/check_dataset_readiness.py`, `scripts/report_dyn_comparison.py`, `tests/test_dynamic_v2_experiment.py`, `docs/dyn_experiment_framework.md`, `docs/dyn_v2_realtime_requirements.md`, blank templates in `docs/report_templates/` and a guarded metadata-only readiness run in `artifacts/results/dynamic_readiness/` (869 finished training files; stored dyn-v1 features equal recomputed in all; 22 schema checks pass). Defined four conditions (dyn-v1, dyn-v2, without finger, without orientation) x RF/SVM/MLP with identical folds, seed and preprocessing. No model trained; no results; sealed test and validation contents not opened; dyn-v1, extraction, E8, command engine and the application unchanged.
+
+## Task 13 — final dataset preparation readiness (documents only, uncommitted)
+
+Added `docs/dhg_class_names.md` (names NOT verified: the authors' manuscript host refused access, Zenodo gives numbers only; classes stay `class_NN`), `docs/proposed_dynamic_command_mapping.md` (rules and empty table; `configs/dynamic_commands.json` unchanged and empty), `docs/background_consent_template.md` (protocol review and a consent form draft for supervisor review), `docs/dataset_freeze_review.md` (required counts 1,053 / 324 / 324, ten review findings, schema hashes to record) and `docs/task05_final_verification_checklist.md`. No code, data, extraction output, E8, command engine or application was changed; nothing trained; no sealed-test content read.
+
+## Task 05 final audit (read-only, uncommitted)
+
+`scripts/audit_task05.py` and `docs/task05_final_audit.md`: 8 of 10 checks PASS (datasets, participant separation, sealed test untouched by the audit, schema, dyn-v1/dyn-v2 compatibility, manifest and archive MD5, thresholds from train only, locations); 2 FAIL (freeze tool not yet written; background windows lack provenance). No training, no feature file or extraction output modified, no sealed content opened, E8, command engine and application untouched.
+
+## Task 13 (second) — freeze tool, background provenance, preregistration (uncommitted; nothing frozen, trained or run)
+
+Added `dynamic_v2/freeze.py`, `scripts/freeze_dynamic_dataset.py` (`--dry-run`, `--freeze`, `--verify`; refuses overwrite; sealed files listed only), `scripts/build_background_candidates.py` and its output `artifacts/results/dynamic_background/` (544 candidates, all unverified), `apply_review` in `background.py`, `configs/dynamic_models.json` and `docs/dynamic_training_protocol.md` (preregistration), `docs/background_recording_protocol.md`, tests (`test_dynamic_v2_freeze.py` 11, `_background_candidates.py` 2, `_prereg.py` 2). Class names still unverified (authors' repository has none); `docs/dhg_class_names.csv` is an empty template. The real freeze has NOT been written; dry run on the real data passed. No data, extraction output, E8, command engine or application changed.
+

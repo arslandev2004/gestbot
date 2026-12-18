@@ -1,0 +1,24 @@
+{
+  "status": "EXPERIMENTAL and PROVISIONAL: nothing here is tuned or validated. dyn-v2 is not connected to the application. Thresholds are placeholders to be chosen on training participants only.",
+  "features": {"version": "dyn-v2", "steps": 32, "max_bracket_ms": 100.0},
+  "activity": {
+    "smoothing_ms": 100.0,
+    "max_gap_ms": 150.0,
+    "wrist_speed_on": 1.0,
+    "palm_rate_on": 0.5,
+    "finger_speed_on": 1.0,
+    "geometry_rate_on": 0.5,
+    "orientation_rate_on": 2.0,
+    "wrist_min_ms": 250.0
+  },
+  "classes": {"count": 27, "ids": "class_01..class_27", "names": "none until verified from authoritative documentation", "background": 0},
+  "background": {
+    "min_window_ms": 300,
+    "max_window_ms": 4000,
+    "margin_ms": 300,
+    "transition_ms": 500,
+    "min_detected_share": 0.8,
+    "max_windows_per_video": 4,
+    "review_sample_per_subtype": 50
+  }
+}

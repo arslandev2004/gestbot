@@ -1,0 +1,1 @@
+model,trained_on,evaluated_on,partition,n_samples,accuracy,macro_f1,balanced_accuracy,detection_rate,no_gesture_recall,classes_not_shared,notes

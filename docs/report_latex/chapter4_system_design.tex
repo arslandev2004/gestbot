@@ -1,0 +1,109 @@
+% Chapter 4: System Design and Architecture (LaTeX-ready section)
+% Status words (integrated / isolated / pending) follow docs/architecture_audit.md.
+\providecommand{\todo}[1]{\textbf{[TO BE COMPLETED: #1]}}
+
+\chapter{System Design and Architecture}
+\label{chap:design}
+
+\section{Design goals and constraints}
+The system must run on a laptop CPU without a network connection to the vision component, keep the robot safe when recognition is wrong, and keep each part replaceable. Four design rules follow from this and are visible in the code:
+\begin{enumerate}
+\item \textbf{Safety first.} A recognised \emph{stop} gesture acts on a single frame and nothing may delay or override it.
+\item \textbf{Isolation of vision.} MediaPipe runs in a separate, network-blocked process.
+\item \textbf{One feature definition.} Static and dynamic recognition use the same normalisation and geometry code.
+\item \textbf{Independent monitoring.} Diagnostics observe the pipeline and never influence it.
+\end{enumerate}
+
+\section{Pipeline}
+\label{sec:pipeline}
+Figure~\ref{fig:pipeline} shows the intended pipeline. Components drawn with solid lines are integrated in the running application; dashed components are implemented and tested but not yet connected.
+
+\begin{figure}[ht]
+\centering
+% Replace by the exported figure of docs/architecture_audit.md (Mermaid) or redraw in TikZ.
+\fbox{\parbox{0.9\textwidth}{\small
+\textbf{Integrated:} Webcam $\rightarrow$ MediaPipe (sandbox) $\rightarrow$ landmark features (96) $\rightarrow$ E8 static classifier $\rightarrow$ command engine $\rightarrow$ virtual robot.\\[2pt]
+\textbf{Implemented, not connected:} Movement detection $\rightarrow$ recognition router $\rightarrow$ sequence buffer $\rightarrow$ dynamic classifier interface (placeholder only).\\[2pt]
+\textbf{Pending:} trained dynamic classifier; dynamic command adapter.\\[2pt]
+\textbf{Independent, not connected:} runtime diagnostics.}}
+\caption{Gestro pipeline and integration status (source: \texttt{docs/architecture\_audit.md}).}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Component status at the time of writing.}
+\label{tab:status}
+\begin{tabular}{p{4.2cm}p{2.4cm}p{6cm}}
+\toprule
+Component & Status & Evidence \\
+\midrule
+Webcam capture & Integrated & \texttt{camera\_session.py}, \texttt{FrameGrabber} \\
+MediaPipe landmarks (sandbox) & Integrated & \texttt{vision/isolation.py} \\
+Landmark features, E8 & Integrated & \texttt{features/}, \texttt{models/recognizer.py} \\
+Command engine, virtual robot & Integrated & \texttt{command\_service.py}, \texttt{robot\_state\_service.py} \\
+Movement detector & Implemented, isolated & \texttt{movement/}; thresholds untuned \\
+Sequence buffer, router & Implemented, isolated & \texttt{realtime/} \\
+Runtime diagnostics & Implemented, isolated & \texttt{diagnostics/} \\
+DHG dynamic extraction & Running & \texttt{scripts/extract\_dynamic.py} \\
+Dynamic classifier & Pending & no model trained \\
+Dynamic command adapter & Pending & not written \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Capture and timing}
+A dedicated thread reads the camera and keeps only the newest frame together with a frame number and a monotonic capture time. The processing thread takes the newest frame each time it is free; frames that arrive meanwhile are dropped, so the displayed result stays current rather than falling behind. A gap in the frame numbers therefore counts frames that were never analysed. Landmark timestamps for video mode are generated from the monotonic clock after the frame is picked up. Consequently live frame intervals are irregular, and the sequence buffer is designed to use the times it is given instead of assuming a frame rate.
+
+\section{Hand detection in an isolated process}
+\label{sec:sandbox}
+MediaPipe runs in a worker process started inside a Windows AppContainer that was granted no network capability (\texttt{vision/isolation.py}); this is needed because MediaPipe sends usage metrics and has no switch to disable them. It requires no administrator rights and changes no firewall settings. The parent sends frames and receives landmarks through pipes. The application starts no sandbox at server start-up: it starts only when a camera session is requested. The server package (web framework) lies outside the package copied into the sandbox, so the worker never needs web libraries.
+
+\section{Static recognition}
+For each detected hand the parent process normalises the landmarks, adds the geometry features, mirrors left hands, and calls the Random Forest (E8) once for all hands in the frame. The result is one of: recognised gesture, \texttt{no\_gesture}, uncertain (score below 0.80), or error. The backend adapter is the only door between the server and the recognition code, which allows a different classifier to be substituted without changing the services.
+
+\section{Command engine and virtual robot}
+The command engine (\texttt{CommandService}) turns per-frame predictions into robot commands:
+\begin{itemize}
+\item A gesture listed in \texttt{instant\_stop} (today \texttt{stop}) stops the robot on one accepted frame.
+\item Other commands need the same recognised command for 3 consecutive frames and 350\,ms, run once, and then wait for a release (5 frames and 500\,ms without a command gesture). Uncertain frames never count as a release. A cooldown of 1\,200\,ms applies per command.
+\item After the stop is released with the Resume control, no command runs until the hand has been seen to release, so a hand still in view cannot move the robot.
+\end{itemize}
+The virtual robot (\texttt{RobotStateService}) is a state machine with states such as idle, active, moving, rotating, paused, stopped and disconnected. While stopped or disconnected it refuses every command except stop, and only the Resume control releases a stop. Values are in \texttt{configs/gesture\_commands.json}.
+
+\section{STOP safety policy}
+\label{sec:stop-policy}
+The decided policy (\texttt{docs/stop\_safety\_policy.md}) is that STOP stays instant even while the hand is moving:
+\begin{enumerate}
+\item A recognised \emph{stop} label acts in the frame it appears.
+\item In the router a stop in the frame takes precedence over any other decision, including a dynamic one.
+\item A stop cancels the collected temporal sequence; a movement that continues is not turned into a gesture until the hand has been still again.
+\item Movement detection can mask other static results but never a stop.
+\item A stop is honoured even if the frame is otherwise unusable (bad timestamp, failed detection).
+\item Dynamic gestures can never stop or release the robot: the mapping loader refuses \texttt{stop}, and the robot refuses all commands but stop while stopped.
+\end{enumerate}
+The accepted cost is that a moving hand may be misread as \emph{stop}: in the 54-video pilot 4 videos halted the robot. These rules are implemented and unit-tested in the isolated router; they have not been verified in the live application because the router is not connected. \todo{live verification}
+
+\section{Movement detection and recognition router (design)}
+\label{sec:router}
+The router (\texttt{realtime/router.py}) decides, for each frame, which recogniser is responsible. In order:
+\begin{enumerate}
+\item If E8 reports \emph{stop}: route \emph{stop}.
+\item If the hand is still: route \emph{static}; E8's results go to the command engine unchanged.
+\item If the hand is moving: route \emph{dynamic}; frames are collected in the sequence buffer, and recognised or no-gesture static results are replaced by ``uncertain'' so that, by the engine's own rules, they neither start a command nor count as a release. The engine therefore needs no modification.
+\item When the movement ends, the collected sequence (32 steps $\times$ 104 features) is classified once. A prediction produces a command only if it is accepted, above its threshold, and mapped.
+\item No hand, an out-of-order timestamp, a movement that is too brief or too long, or too few detected steps produce no command and a stated reason.
+\end{enumerate}
+Limits (gap 150\,ms, minimum gesture 300\,ms, maximum 4\,000\,ms, minimum detected share 0.6) are provisional values in \texttt{configs/realtime\_dynamic.json}. On a synthetic 30\,fps scene the verdict arrives about 363\,ms after the hand stops; this is a property of the smoothing and settle times, not a measured live latency.
+
+\section{Dynamic classifier interface}
+The interface (\texttt{realtime/dynamic\_classifier.py}) takes a validated $32\times104$ sequence with its duration and detected share and returns a status (accepted, no gesture, low confidence, insufficient data, unavailable, error), a class number (or none when rejected) and a confidence. The only implementation is a placeholder that always answers ``unavailable'' with no label. A trained model plugs in through a wrapper that requires a confidence threshold chosen on validation data. \textbf{No dynamic classifier exists, and the system must not be described as recognising dynamic gestures.}
+
+\section{Virtual robot command mapping}
+Static mapping connects 18 labels to robot commands (for example \texttt{one}$\rightarrow$forward, \texttt{fist}$\rightarrow$pause, \texttt{stop}$\rightarrow$stop). The dynamic mapping file is empty because the classes are unnamed and no classifier exists. A dynamic result would reach the robot through the same \texttt{perform} method as every other command, preceded by a small adapter that applies a cooldown and respects the release rule. The adapter is a proposal and is not written.
+
+\section{Runtime diagnostics}
+The diagnostics module (\texttt{src/gesturecontrol/diagnostics/}) is deliberately independent: it uses only the standard library, imports nothing from the classifier, movement detection or command engine (checked by a test), and takes its inputs through method calls. It records the capture timestamps and frame numbers already produced by the capture thread, per-frame latency, dropped frames (gaps in numbering), hand-detection rate, movement state, recognition mode (static, dynamic or unavailable), last gesture and confidence, and robot connection and state. Unmeasured values are reported as \emph{unknown} and never as zero. It is thread-safe (one lock, immutable snapshots). It is not connected to the backend yet; the integration points are listed in \texttt{docs/integration\_readiness.md}.
+
+\section{Application architecture}
+The back end is a FastAPI service with REST routes for health, system, model, robot, session, testing lab and frontend assets, and one WebSocket that streams typed events (prediction, robot state, robot command, performance metrics, system and model status, error). Slow clients skip old prediction and metrics messages, because only the newest matters. The front end is a single-page application in React and TypeScript with a studio page (camera and robot), robot page, testing lab, performance page, guide, and settings. The application is local: the browser and the server run on the same computer, and the model and landmarks are not uploaded.

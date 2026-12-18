@@ -1,0 +1,1 @@
+model,version,dataset,partition,n_samples,accuracy,balanced_accuracy,macro_precision,macro_recall,macro_f1,detection_aware_accuracy,threshold,coverage,correct_accepted,wrong_command_count,false_command_from_no_gesture,fit_seconds,model_size_mb,random_seed,evaluated_on,notes

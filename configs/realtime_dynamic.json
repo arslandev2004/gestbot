@@ -1,0 +1,7 @@
+{
+  "status": "provisional: every value is a starting point until the Task 05 thresholds are chosen on training participants and checked live",
+  "sequence": {"max_gap_ms": 150, "max_span_ms": 4000, "max_frames": 240, "max_jump_palms": 3.0},
+  "router": {"min_gesture_ms": 300, "max_gesture_ms": 4000, "preroll_ms": 150, "min_detected_share": 0.6},
+  "movement_detector": "taken from configs/movement.json (detector)",
+  "classifier": {"name": "unavailable", "note": "no dynamic classifier is trained; a threshold must be chosen on validation data before one is enabled"}
+}
