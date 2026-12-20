@@ -194,6 +194,17 @@ def test_examples_route_serves_only_numbers_1_to_27():
             assert reply.status_code == 200 and reply.headers["content-type"] == "image/jpeg"
 
 
+def test_poster_route_serves_a_still_only_for_clips_that_exist():
+    from backend.tests.conftest import make_client
+    with make_client() as client:
+        assert client.get("/api/v1/dynamic/posters/0").status_code == 404
+        assert client.get("/api/v1/dynamic/posters/28").status_code == 404
+        assert client.get("/api/v1/dynamic/posters/abc").status_code == 422
+        for n in client.get("/api/v1/dynamic/examples").json()["videos"][:1]:
+            reply = client.get(f"/api/v1/dynamic/posters/{n}")
+            assert reply.status_code == 200 and reply.headers["content-type"] == "image/jpeg" and reply.content[:2] == b"\xff\xd8"
+
+
 def test_starting_a_session_does_not_wait_for_the_model():
     services = build_services(Settings(), ModelService(lambda: Scripted()))
     began = time.perf_counter()

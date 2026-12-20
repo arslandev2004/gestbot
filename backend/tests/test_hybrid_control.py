@@ -11,7 +11,8 @@ from backend.tests.test_commands import NO_HAND, Rig, seen
 from backend.tests.test_delivery_mission import TO_DELIVERY, TO_PICKUP
 
 THRESHOLD = 0.647685
-LABEL = {"forward": "one", "backward": "peace_inverted", "rotate": "two_up", "rotate_left": "two_up_inverted"}
+# The Package Delivery gestures (configs/delivery_gestures.json): thumbs up/down move, one/two fingers turn.
+LABEL = {"forward": "like", "backward": "dislike", "rotate": "two_up", "rotate_left": "one"}
 
 
 class Hybrid(Rig):
@@ -56,7 +57,7 @@ def test_mission_profile_maps_fist_to_pickup_and_ok_to_deliver():
 def test_static_gestures_pick_up_and_deliver():
     rig = Hybrid()
     for step in TO_PICKUP:
-        assert rig.pose({"rotate": "two_up", "forward": "one"}[step]) == [step]
+        assert rig.pose(LABEL[step]) == [step]
         rig.settle()
     assert rig.pos() == (-2, 2)
     assert rig.pose("fist") == ["pickup"]
@@ -117,30 +118,31 @@ def test_mirrored_camera_directions_are_explicit():
 def test_a_moving_hand_holds_static_commands_and_a_steady_pose_releases_them():
     rig = Hybrid(dynamic=True)
     rig.hybrid.note_motion(True)
-    held = rig.show(seen("one"), seconds=0.5)
+    held = rig.show(seen("like"), seconds=0.5)
     assert held[-1].kind == "held" and rig.executed(held) == []
     rig.wait(1.5)  # the hold expires
-    assert rig.pose("one") == ["forward"]
+    assert rig.pose("like") == ["forward"]
 
 
 def test_a_static_command_blocks_the_dynamic_one_for_a_moment():
     rig = Hybrid(dynamic=True)
-    assert rig.pose("mute") == ["mute"]  # instant, so the robot is not busy
+    assert rig.pose("one") == ["rotate_left"]  # a turn is over after 650 ms
+    rig.wait(0.8)  # the robot is free again, a static gesture acted a moment ago
     assert "static gesture just acted" in rig.dyn(3)["reason"]
     rig.settle(2.0)
     assert rig.dyn(3)["accepted"] is True
     rig2 = Hybrid(dynamic=True)
-    assert rig2.pose("one") == ["forward"]
+    assert rig2.pose("like") == ["forward"]
     assert "busy" in rig2.dyn(4)["reason"]  # still moving: dropped, not queued
 
 
 def test_explicit_source_modes():
     dynamic_only = Hybrid(dynamic=True, sources="dynamic")
-    assert dynamic_only.show(seen("one"), seconds=0.6)[-1].kind == "held" and dynamic_only.pos() == (0, 0)
+    assert dynamic_only.show(seen("like"), seconds=0.6)[-1].kind == "held" and dynamic_only.pos() == (0, 0)
     assert dynamic_only.dyn(3)["accepted"]
     static_only = Hybrid(dynamic=True, sources="static")
     assert static_only.dyn(3)["accepted"] is False
-    assert static_only.pose("one") == ["forward"]
+    assert static_only.pose("like") == ["forward"]
 
 
 @pytest.mark.parametrize("sources", ["hybrid", "static", "dynamic"])
@@ -163,7 +165,7 @@ def test_obstacles_still_block_recognised_commands():
 def test_stop_during_movement_cancels_it_and_a_stale_classification_is_discarded():
     rig = Hybrid(dynamic=True)
     started = rig.hybrid.epoch  # a live evaluation begins here
-    assert rig.pose("one") == ["forward"]
+    assert rig.pose("like") == ["forward"]
     rig.show(seen("stop"), seconds=0.1)
     assert rig.pos() == (0, 0)  # the movement in progress was cancelled
     assert rig.hybrid.epoch > started
@@ -177,7 +179,7 @@ def test_stop_during_movement_cancels_it_and_a_stale_classification_is_discarded
 def test_disconnect_and_reset_cancel_unfinished_work():
     rig = Hybrid(dynamic=True)
     old = rig.hybrid.epoch
-    rig.pose("one")
+    rig.pose("like")
     rig.robot.connection_lost()
     assert rig.pos() == (0, 0) and rig.hybrid.epoch > old
     assert "Cancelled" in rig.dyn(3, epoch=old)["reason"]
@@ -198,7 +200,7 @@ def test_a_complete_hybrid_controlled_delivery():
     """Static poses for turns, pickup and delivery; dynamic swipes for forward steps. Every step goes through the
     same robot.perform the buttons use."""
     rig = Hybrid(dynamic=True)
-    pose = {"rotate": "two_up", "rotate_left": "two_up_inverted", "forward": "one"}
+    pose = LABEL
 
     def step(command, dynamic=False):
         if dynamic:  # forward by a palm lift (class 3)

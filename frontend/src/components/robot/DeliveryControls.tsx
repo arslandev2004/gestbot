@@ -1,6 +1,6 @@
 /* Manual test controls for the delivery robot. They use the same commands as everything else; a stop is
    never released here except by Resume. */
-import { ArrowDown, PackageCheck, PackageOpen, ArrowUp, Octagon, Pause, Play, RotateCcw, RotateCw, RefreshCcw } from "lucide-react";
+import { ArrowDown, FlipHorizontal2, Home, PackageCheck, PackageOpen, ArrowUp, Octagon, Pause, Play, RotateCcw, RotateCw, RefreshCcw } from "lucide-react";
 import { useStore } from "../../lib/stores/createStore";
 import { robotStore } from "../../lib/stores/stores";
 import { Button } from "../ui/Button";
@@ -23,6 +23,7 @@ export function DeliveryControls() {
           <Button aria-label="Turn left" title="Turn left" disabled={locked} onClick={() => run("rotate_left")}><RotateCcw aria-hidden /></Button>
           <Button aria-label="Go backward" title="Go backward" disabled={locked} onClick={() => run("backward")}><ArrowDown aria-hidden /></Button>
           <Button aria-label="Turn right" title="Turn right" disabled={locked} onClick={() => run("rotate")}><RotateCw aria-hidden /></Button>
+          <Button aria-label="Turn around" title="Turn around 180 degrees" disabled={locked} onClick={() => run("rotate_180")}><FlipHorizontal2 aria-hidden /></Button>
         </div>
         <div className="grid flex-1 gap-2">
           <div className="flex flex-wrap gap-2">
@@ -37,6 +38,8 @@ export function DeliveryControls() {
               title={mission ? "Pick up the package (only in the teal zone)" : "Connect the backend to run the mission"}><PackageOpen aria-hidden /> Pick up</Button>
             <Button disabled={latched || !mission} variant={mission?.can_deliver ? "primary" : undefined} onClick={() => run("deliver")}
               title={mission ? "Deliver the package (only on the orange spot)" : "Connect the backend to run the mission"}><PackageCheck aria-hidden /> Deliver</Button>
+            <Button disabled={latched || !mission} variant={mission?.can_return && mission.state === "delivery_completed" ? "primary" : undefined} onClick={() => run("return_depot")}
+              title={mission ? "Drive back to the depot (not while carrying the package)" : "Connect the backend to run the mission"}><Home aria-hidden /> Return to depot</Button>
             <Button onClick={reset} title="Robot, package and counters back to the start"><RefreshCcw aria-hidden /> Reset mission</Button>
           </div>
           <div className="flex items-center gap-2 text-sm">

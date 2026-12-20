@@ -1,5 +1,6 @@
 /* Gesture Library: every gesture Gestro knows, in one place, grouped the way a learner thinks about them. */
-import { aslWords } from "../academy/asl";
+import { ExternalLink, Play, Search } from "lucide-react";
+import { ASL_HOWTO, aslWords, type AslWord } from "../academy/asl";
 import { ASL_CANDIDATES } from "../academy/aslVocabulary";
 import { Tabs } from "../../components/ui/Tabs";
 import { useSearchParams } from "react-router";
@@ -8,31 +9,68 @@ import { ControlGuide } from "../guide/ControlGuide";
 import { DynamicGuide } from "../guide/DynamicGuide";
 import { StaticGuide } from "../guide/GuidePage";
 import { findAsl } from "../imitation/registry";
-import { ASL_HOWTO } from "../academy/asl";
+import { Button, ButtonLink } from "../../components/ui/Button";
+import { buttonClass } from "../../components/ui/buttonClass";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { CardGrid, DetailDialog, GestureCard, Pager, SignTile, Toolbar, usePaged } from "./kit";
+
+const GROUPS = [
+  { id: "all", label: "All", test: () => true },
+  { id: "start", label: "Starter signs", test: (w: AslWord) => w.candidate },
+  { id: "a-e", label: "A–E", test: (w: AslWord) => /^[a-e]/i.test(w.name) },
+  { id: "f-j", label: "F–J", test: (w: AslWord) => /^[f-j]/i.test(w.name) },
+  { id: "k-o", label: "K–O", test: (w: AslWord) => /^[k-o]/i.test(w.name) },
+  { id: "p-t", label: "P–T", test: (w: AslWord) => /^[p-t]/i.test(w.name) },
+  { id: "u-z", label: "U–Z", test: (w: AslWord) => /^[u-z]/i.test(w.name) },
+];
+
+function SignDetail({ word, onClose }: { word: AslWord; onClose: () => void }) {
+  return (
+    <DetailDialog open onClose={onClose} title={word.name} subtitle="ASL sign"
+      media={<SignTile letter={word.name.charAt(0).toUpperCase()} caption="Video lesson online" />}
+      actions={<>
+        <a className={buttonClass("primary")} href={word.lifeprint} target="_blank" rel="noreferrer"><ExternalLink aria-hidden /> Lifeprint</a>
+        <a className={buttonClass("secondary")} href={word.savvy} target="_blank" rel="noreferrer"><ExternalLink aria-hidden /> Signing Savvy</a>
+        <ButtonLink to="/studio/signs"><Play aria-hidden /> Practise</ButtonLink>
+      </>}
+      more={<>
+        <p>The video lessons are on other websites and need an internet connection. No sign videos are stored in this project.</p>
+        {findAsl(word.id) && <p>The humanoid can show a simplified version of this sign.</p>}
+      </>}>
+      <p>{ASL_HOWTO[word.id] ?? "Watch the video lesson to see how it is signed."}</p>
+    </DetailDialog>
+  );
+}
 
 function AslVocabulary() {
   const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("all");
+  const [open, setOpen] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
-  const words = aslWords().filter((w) => !q || w.name.toLowerCase().includes(q) || w.id.toLowerCase().includes(q));
+  const test = (GROUPS.find((g) => g.id === group) ?? GROUPS[0] as (typeof GROUPS)[number]).test;
+  const all = aslWords();
+  const words = all.filter((w) => test(w) && (!q || w.name.toLowerCase().includes(q) || w.id.toLowerCase().includes(q)));
+  const paged = usePaged(words, `${q}|${group}`);
+  const selected = all.find((w) => w.id === open);
   return (
-    <div className="grid gap-4">
-      <p className="max-w-2xl text-muted">The 250 signs the sign-recognition model knows. The first fifteen are the ones tried first. Each links to a video lesson on the Lifeprint and Signing Savvy websites (internet needed).</p>
-      <label className="grid max-w-md gap-1 text-sm font-medium">Search signs
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-11 rounded-sm border border-edge bg-surface px-3 text-base font-normal" />
-      </label>
-      <p role="status" className="text-sm text-muted">{words.length} of 250 shown</p>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
-        {words.slice(0, q ? 250 : 60).map((w) => (
-          <li key={w.id} className="grid content-start gap-1 rounded-lg border border-line bg-surface p-3 text-sm">
-            <strong className="text-md">{ASL_CANDIDATES[w.id] ?? w.name}</strong>
-            <span className="text-muted">{ASL_HOWTO[w.id] ?? "Watch the video lesson."}</span>
-            {findAsl(w.id) && <span className="text-xs text-muted">The humanoid can show a simplified version.</span>}
-            <span className="mt-1 flex gap-3 text-xs"><a className="underline" href={w.lifeprint} target="_blank" rel="noreferrer">Lifeprint</a>
-              <a className="underline" href={w.savvy} target="_blank" rel="noreferrer">Signing Savvy</a></span>
-          </li>
-        ))}
-      </ul>
-      {!q && <p className="text-xs text-muted">Showing 60 of 250. Search to find any sign.</p>}
+    <div className="grid gap-5">
+      <Toolbar query={query} onQuery={setQuery} label="Search signs" filters={GROUPS} value={group} onFilter={setGroup}
+        count={words.length ? `${paged.first}–${paged.last} of ${words.length}` : `0 of ${all.length}`}
+        note="Video lessons open on Lifeprint and Signing Savvy (internet needed)." />
+      {words.length === 0 ? (
+        <EmptyState icon={Search} title="No sign matches" action={<Button onClick={() => { setQuery(""); setGroup("all"); }}>Clear filters</Button>}>
+          Try another word, or clear the filters.
+        </EmptyState>
+      ) : (
+        <CardGrid>
+          {paged.slice.map((w) => (
+            <GestureCard key={w.id} testId={`sign-${w.id}`} title={ASL_CANDIDATES[w.id] ?? w.name} caption={ASL_HOWTO[w.id] ?? "Watch the video lesson to see how it is signed."}
+              onOpen={() => setOpen(w.id)} media={<SignTile letter={w.name.charAt(0).toUpperCase()} caption="Video lesson online" />} />
+          ))}
+        </CardGrid>
+      )}
+      <Pager page={paged.page} pages={paged.pages} go={paged.go} />
+      {selected && <SignDetail word={selected} onClose={() => setOpen(null)} />}
     </div>
   );
 }

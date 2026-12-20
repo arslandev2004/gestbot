@@ -146,9 +146,18 @@ class RecognitionService:
         try:
             results = self.model.adapter().recognize(hands, width, height)
             self._results = list(results)
+            if self.observing:
+                mapping = {}  # pointing is reported beside the model's answer, never acted on
+            elif self.lab and self.lab.holds_gestures:
+                mapping = self.commands.behaviour.mapping  # the Practice Lab tests the standard gestures
+            else:
+                mapping = self.commands.active_mapping()
+            # Package Delivery uses recognised static gestures only: geometric pointing is not read at all there.
+            pointing = bool(mapping) is False or any(label.startswith("point_") for label in mapping) \
+                or self.directions.capturing
             return [_with_pointing(to_prediction(result, index),
-                                   self.directions.read(index, hands[index], width, height),
-                                   {} if self.observing else self.commands.behaviour.mapping)
+                                   self.directions.read(index, hands[index], width, height) if pointing else None,
+                                   mapping)
                     for index, result in enumerate(results)]
         except Exception:
             log("recognition_failed", logging.ERROR, exc_info=True)

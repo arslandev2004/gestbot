@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app.dependencies import Services, get_services
 from gesturecontrol.vision.config import REPOSITORY
@@ -88,6 +88,32 @@ async def example(number: int) -> FileResponse:
     if not 1 <= number <= 27 or not path.is_file():  # the number is checked, never joined into a path unchecked
         raise HTTPException(404, "No demonstration for this class on this computer.")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+_POSTERS: dict[int, bytes] = {}
+
+
+@router.get("/posters/{number}")
+def poster(number: int) -> Response:
+    """One clean still from the middle of a demonstration clip: the gesture library's thumbnail (no overlays)."""
+    path = EXAMPLES / f"class_{number:02d}.webm"
+    if not 1 <= number <= 27 or not path.is_file():
+        raise HTTPException(404, "No demonstration video for this class on this computer.")
+    if number not in _POSTERS:
+        import cv2  # local: only this route needs it
+
+        capture = cv2.VideoCapture(str(path))
+        try:
+            frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+            capture.set(cv2.CAP_PROP_POS_FRAMES, max(int(frames * 0.45), 0))
+            ok, frame = capture.read()
+        finally:
+            capture.release()
+        encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85]) if ok else (False, None)
+        if not encoded[0]:
+            raise HTTPException(404, "This demonstration video could not be read.")
+        _POSTERS[number] = encoded[1].tobytes()
+    return Response(_POSTERS[number], media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/videos/{number}")

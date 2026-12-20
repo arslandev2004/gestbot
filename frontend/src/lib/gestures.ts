@@ -6,13 +6,14 @@ export type Category = "Safety" | "Movement" | "Emotion" | "Function" | "No comm
 /* Mirrors configs/gesture_commands.json (a test compares them). "start" and
    "pause" have buttons but no gesture. */
 export type RobotCommand =
-  | "stop" | "start" | "pause" | "resume_pause" | "forward" | "backward" | "rotate" | "rotate_left" | "faster" | "slower"
-  | "happy" | "disappointed" | "celebrate" | "dance" | "confirm" | "attention" | "mute" | "greet" | "home" | "pickup" | "deliver";
+  | "stop" | "start" | "pause" | "resume_pause" | "forward" | "backward" | "rotate" | "rotate_left" | "rotate_180" | "faster" | "slower"
+  | "happy" | "disappointed" | "celebrate" | "dance" | "confirm" | "attention" | "mute" | "greet" | "home" | "pickup" | "deliver"
+  | "return_depot";
 
 export const COMMAND_NAMES: Record<RobotCommand, string> = {
   stop: "Stop", start: "Start", pause: "Pause", resume_pause: "Continue",
-  forward: "Go forward", backward: "Go backward", rotate: "Turn right", rotate_left: "Turn left",
-  home: "Return to centre", faster: "Speed up", slower: "Slow down", mute: "Mute", greet: "Say hello",
+  forward: "Go forward", backward: "Go backward", rotate: "Turn right", rotate_left: "Turn left", rotate_180: "Turn around",
+  return_depot: "Return to depot", home: "Return to centre", faster: "Speed up", slower: "Slow down", mute: "Mute", greet: "Say hello",
   happy: "Happy", disappointed: "Sad", celebrate: "Celebrate", dance: "Dance", confirm: "Nod yes",
   attention: "Pay attention", pickup: "Pick up", deliver: "Deliver",
 };

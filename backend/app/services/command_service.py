@@ -72,11 +72,16 @@ class CommandService:
         if self._selecting():  # finger counts choose a house; pointing does not walk
             kept = {k: v for k, v in base.items() if v in ("stop", "confirm_action")}
             return {**kept, **{k: f"select_{n}" for k, n in self.behaviour.destination_gestures.items()}}
-        extra = self.control.static_overrides() if self.control else {}
-        if extra:  # a mission gesture replaces what the same gesture did before; the displaced command is dropped
-            displaced = {v for v in extra.values()}
-            return {**{k: v for k, v in base.items() if v not in displaced}, **extra}
-        return base
+        delivery = self.control.static_mapping() if self.control else None
+        return base if delivery is None else delivery  # Package Delivery replaces the standard mapping, as a whole
+
+    def active_mapping(self) -> dict:
+        """The label -> command mapping in force right now."""
+        return self._mapping()
+
+    def _repeats(self) -> frozenset[str]:
+        chosen = self.control.repeat_commands() if self.control else None
+        return self.behaviour.hold_to_repeat if chosen is None else chosen
 
     def _announce(self, command: str, prediction: Prediction) -> None:
         self.events.publish(EventType.ROBOT_COMMAND, {
@@ -125,13 +130,16 @@ class CommandService:
         self.robot.keep_alive()
         self._quiet = 0
         now = self._clock()
-        repeats = command in self.behaviour.hold_to_repeat
+        repeats = command in self._repeats()
         self._seen_at = now
         if command != self._candidate:
             self._candidate, self._frames, self._since = command, 0, now
         self._frames += 1
         if command in WALKS and command != self._latched and self.robot.status().action is not None:
             return Decision(kind="holding", message=f"{gesture}: finishing the last step", **result)
+        if self.control and command != self._latched and command in self.control.busy_gated() \
+                and self.robot.status().action is not None:  # a move, turn or handover is not cut short by the next gesture
+            return Decision(kind="holding", message=f"{gesture}: waiting for the robot to finish its move", **result)
         if self._needs_release:
             return Decision(kind="held", message=f"{gesture}: lower your hand first", **result)
         if command == self._latched and repeats and not self._refused:
@@ -143,8 +151,8 @@ class CommandService:
                 return Decision(kind="holding", message=f"{gesture}: keep holding to turn again", **result)
         elif command == self._latched:
             return Decision(kind="held", message=f"{gesture}: lower your hand to repeat", **result)
-        if self._frames < self.behaviour.stable_frames \
-                or (now - self._since) * 1000 < self.behaviour.stable_ms:
+        hold_ms = self.control.stable_ms(command, self.behaviour.stable_ms) if self.control else self.behaviour.stable_ms
+        if self._frames < self.behaviour.stable_frames or (now - self._since) * 1000 < hold_ms:
             return Decision(kind="holding", message=f"{gesture}: hold for {name}", **result)
         if not repeats and (now - self._ran_at.get(command, -1e9)) * 1000 < self.behaviour.cooldown_ms:
             return Decision(kind="holding", message=f"{gesture}: waiting a moment", **result)

@@ -40,7 +40,7 @@ export function apply(status: RobotStatus,
     if (speed < 1 || speed > 3) return refused(`${name} ignored: speed ${status.speed} is the limit`);
     return { done: true, message: `Speed ${speed} of 3`, change: { speed: speed as 1 | 2 | 3 } };
   }
-  if (status.state === "paused") return refused(`${name} ignored: the robot is paused. Show OK to continue.`);
+  if (status.state === "paused") return refused(`${name} ignored: the robot is paused. Press Continue.`);
   if (command === "start") return { done: true, message: "Started", change: { state: "active", action: null } };
   const level = status.speed - 1;
   if (command === "forward" || command === "backward") {
@@ -59,13 +59,14 @@ export function apply(status: RobotStatus,
     return { done: true, message: "Going back to the centre", duration: MOVE_MS[level] ?? MOVE_MS[1],
       change: { state: "moving", action: command, position: { x: 0, y: 0 } } };
   }
-  if (command === "rotate" || command === "rotate_left") {
-    const turn = command === "rotate" ? 1 : 3; // three quarter turns right is one left
+  if (command === "rotate" || command === "rotate_left" || command === "rotate_180") {
+    const turn = command === "rotate" ? 1 : command === "rotate_180" ? 2 : 3; // three quarter turns right is one left
     const heading = HEADINGS[(HEADINGS.indexOf(status.heading) + turn) % 4] ?? "up";
-    return { done: true, message: `Turned to face ${heading}`, duration: ROTATE_MS[level] ?? ROTATE_MS[1],
+    return { done: true, message: command === "rotate_180" ? `Turned around to face ${heading}` : `Turned to face ${heading}`,
+      duration: (ROTATE_MS[level] ?? ROTATE_MS[1]) * (command === "rotate_180" ? 2 : 1),
       change: { state: "rotating", action: command, heading } };
   }
-  if (command === "pickup" || command === "deliver") return refused(`${name} needs the connected backend`);
+  if (command === "pickup" || command === "deliver" || command === "return_depot") return refused(`${name} needs the connected backend`);
   const [state, duration] = EXPRESSIONS[command];
   return { done: true, message: name, duration, change: { state, action: command } };
 }

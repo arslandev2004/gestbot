@@ -63,7 +63,7 @@ class _IsolatedLandmarker:
         self._send = os.fdopen(to_child, "wb")
         self._receive = os.fdopen(from_child, "rb")
         self._closed = False
-        ready = self._exchange(None, timeout_s=90)
+        ready = self._exchange(None, timeout_s=300)  # the first start loads MediaPipe: 35 s on a slow, busy laptop, past 90 s under load
         if not ready.get("network_blocked") or ready.get("running_mode") != self.mode:
             self._fail(f"the worker did not prove isolation: {ready}")
 

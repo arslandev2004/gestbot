@@ -1,0 +1,38 @@
+{
+  "note": "Package Delivery gesture profile (static gestures from the trained model E8). It replaces the standard mapping ONLY while the delivery mode is on (the default); every other page keeps configs/gesture_commands.json. Model labels are never renamed and no threshold is changed. Geometric finger pointing is not used here. STOP (open hand) is decided before anything else and is never delayed by the settings below.",
+  "default_mode": "mission",
+  "mapping": {
+    "like": "forward",
+    "dislike": "backward",
+    "one": "rotate_left",
+    "peace": "rotate",
+    "two_up": "rotate",
+    "three": "rotate_180",
+    "three2": "rotate_180",
+    "fist": "pickup",
+    "ok": "deliver",
+    "call": "return_depot",
+    "palm": "stop",
+    "stop": "stop"
+  },
+  "repeat_while_held": ["forward", "backward"],
+  "stable_ms": {
+    "rotate": 450,
+    "rotate_left": 450,
+    "rotate_180": 550,
+    "pickup": 450,
+    "deliver": 450,
+    "return_depot": 800
+  },
+  "busy_gated": ["forward", "backward", "rotate", "rotate_left", "rotate_180", "pickup", "deliver", "return_depot"],
+  "evidence": {
+    "source": "artifacts/results/experiments/task6_v1/gesture_pairs.csv and evaluation/baseline_v1/classification_report.csv (validation set)",
+    "decisions": [
+      "peace and two_up are confused with each other (about 5%), so BOTH mean 'two fingers = turn right': the confusion cannot cause a wrong action.",
+      "three and three2 both show three raised fingers and both turn 180 degrees; four (confused with three) stays unused.",
+      "call is read as like in about 4% of frames, so Return to depot needs a longer steady hold (800 ms) and the mission rules refuse it while carrying the package.",
+      "fist (F1 0.983) and ok (F1 0.979) are among the most reliable labels, so they carry the two actions that change the mission.",
+      "inverted two-finger and stop shapes, rock, mute and four are deliberately unused."
+    ]
+  }
+}

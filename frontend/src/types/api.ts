@@ -178,7 +178,7 @@ export interface RobotStatus {
 }
 
 export type MissionState = "ready" | "navigate_to_pickup" | "package_collected" | "transporting" | "delivery_completed";
-export interface MissionEvent { kind: "pickup" | "deliver" | "blocked" | "stopped" | "reset" | "destination"; ok: boolean; message: string; seq: number }
+export interface MissionEvent { kind: "pickup" | "deliver" | "blocked" | "stopped" | "reset" | "destination" | "return"; ok: boolean; message: string; seq: number }
 export interface MissionStatus {
   state: MissionState;
   package: "at_pickup" | "on_robot" | "delivered";
@@ -190,6 +190,9 @@ export interface MissionStatus {
   elapsed_s: number | null;
   can_pickup: boolean;
   can_deliver: boolean;
+  can_return?: boolean; // not carrying the package, not at the depot, and a clear route exists
+  returning?: boolean; // driving back to the depot by itself
+  depot?: { x: number; y: number };
   pickup: { x: number; y: number };
   delivery: { x: number; y: number };
   pickup_radius: number;

@@ -1,41 +1,74 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../src/lib/backend/client";
-import { GestureControlPanel, derivePhase, guideFor, interactionStore } from "../src/features/studio/GestureControl";
+import { GestureControlPanel, derivePhase, interactionStore } from "../src/features/studio/GestureControl";
 import { decisionStore, dynamicStore, initialRobot, linkStore, robotStore } from "../src/lib/stores/stores";
 import type { DynamicRecognition, Interaction, LastAction, MissionStatus } from "../src/types/api";
 
 const interaction = (c: Partial<Interaction> = {}): Interaction => ({ mode: "mission", sources: "hybrid", dynamic: false, swap_directions: false,
-  direction_space: "raw_camera_image", executed: 0, static_overrides: { fist: "pickup", ok: "deliver" }, dynamic_map: {}, dynamic_status: "experimental",
+  direction_space: "raw_camera_image", executed: 0, static_overrides: { fist: "pickup", ok: "deliver", call: "return_depot" }, dynamic_map: {}, dynamic_status: "experimental",
   threshold: 0.65, last: null, ...c });
 const mission = (c: Partial<MissionStatus> = {}) => ({ state: "navigate_to_pickup", package: "at_pickup", objective: "", commands: 0, blocked: 0, started_at: null,
   finished_at: null, elapsed_s: null, can_pickup: false, can_deliver: false, pickup: { x: -2, y: 2 }, delivery: { x: 2, y: -2 }, pickup_radius: 1, grid: 2, obstacles: [], last_event: null, ...c }) as MissionStatus;
-const keys = (g: ReturnType<typeof guideFor>) => g.items.map((i) => i.key);
 const act1 = (c: Partial<LastAction>): LastAction => ({ command: "forward", source: "gesture", gesture: "one", accepted: true, message: "Moving one step right", at: new Date().toISOString(), ...c });
 
 afterEach(() => { vi.restoreAllMocks(); interactionStore.set(null); robotStore.set(initialRobot); dynamicStore.set(null); decisionStore.set(null); linkStore.reset(); });
 
-describe("the mission guide follows the mission stage", () => {
-  it("shows directions while navigating, the Fist at the package and OK at the destination", () => {
-    expect(keys(guideFor(mission(), interaction()))).toEqual(["forward", "backward", "left", "right"]);
-    const pick = guideFor(mission({ can_pickup: true }), interaction());
-    expect(pick.title).toBe("Ready to collect");
-    expect(pick.items[0]).toMatchObject({ key: "pickup", hand: "fist", highlight: true });
-    expect(guideFor(mission({ package: "on_robot", state: "transporting" }), interaction()).title).toContain("Transporting");
-    const drop = guideFor(mission({ package: "on_robot", can_deliver: true }), interaction());
-    expect(drop.items[0]).toMatchObject({ key: "deliver", hand: "ok" });
-    expect(guideFor(mission({ state: "delivery_completed", package: "delivered" }), interaction()).items).toEqual([]);
-  });
-  it("adds the experimental swipes only when dynamic commands are on, and explains standard mode", () => {
-    expect(keys(guideFor(mission(), interaction({ dynamic: true })))).toContain("d-fwd");
-    expect(keys(guideFor(mission(), interaction()))).not.toContain("d-fwd");
-    expect(guideFor(mission({ can_pickup: true }), interaction({ mode: "standard" })).note).toContain("Delivery mission gestures");
-  });
-  it("always shows STOP", () => {
-    set(mission({ can_deliver: true, package: "on_robot" }), interaction({ dynamic: true }));
+const ALL = ["forward", "backward", "left", "right", "around", "pickup", "deliver", "depot", "stop"];
+const available = (id: string) => screen.getByTestId(`guide-${id}`).dataset.available === "true";
+
+describe("the Package Delivery guide shows every action and when it can work", () => {
+  it("lists all nine actions, each with a hand picture, an instruction and its availability", () => {
+    set(mission(), interaction());
     render(<GestureControlPanel />);
-    expect(screen.getByTestId("guide-stop").textContent).toContain("STOP");
+    for (const id of ALL) {
+      const row = screen.getByTestId(`guide-${id}`);
+      expect(row.querySelector("svg[data-label]")).toBeTruthy();
+      expect(screen.getByTestId(`guide-${id}-when`).textContent).toBeTruthy();
+    }
+    expect(screen.getByTestId("guide-right").querySelectorAll("svg[data-label]")).toHaveLength(2); // two fingers, apart or together
+    expect(screen.getByTestId("guide-stop").textContent).toContain("Emergency STOP");
+  });
+  it("offers pickup only in the pickup zone and highlights it there", () => {
+    set(mission(), interaction());
+    render(<GestureControlPanel />);
+    expect(available("pickup")).toBe(false);
+    expect(screen.getByTestId("guide-pickup-when").textContent).toContain("teal pickup zone");
+    expect(available("forward")).toBe(true);
+    set(mission({ can_pickup: true }), interaction());
+    expect(available("pickup")).toBe(true);
+    expect(screen.getByTestId("guide-pickup").dataset.highlight).toBe("true");
+  });
+  it("offers delivery only at the destination while carrying, and return to depot only when not carrying", () => {
+    set(mission({ package: "on_robot", state: "transporting", destination: 2 }), interaction());
+    render(<GestureControlPanel />);
+    expect(available("deliver")).toBe(false);
+    expect(screen.getByTestId("guide-deliver-when").textContent).toContain("house 2");
+    expect(available("depot")).toBe(false);
+    expect(screen.getByTestId("guide-depot-when").textContent).toContain("Deliver the package first");
+    set(mission({ package: "on_robot", can_deliver: true }), interaction());
+    expect(available("deliver")).toBe(true);
     expect(screen.getByTestId("guide-deliver").dataset.highlight).toBe("true");
+    set(mission({ package: "delivered", state: "delivery_completed", can_return: true }), interaction());
+    expect(available("depot")).toBe(true);
+    expect(screen.getByTestId("guide-depot").dataset.highlight).toBe("true");
+    expect(available("deliver")).toBe(false);
+  });
+  it("greys everything but STOP while the robot is stopped, and says how to continue", () => {
+    set(mission(), interaction());
+    act(() => robotStore.set({ ...robotStore.get(), state: "stopped", latched: true }));
+    render(<GestureControlPanel />);
+    for (const id of ALL.filter((x) => x !== "stop")) expect(available(id)).toBe(false);
+    expect(available("stop")).toBe(true);
+    expect(screen.getByTestId("guide-forward-when").textContent).toContain("Resume robot");
+  });
+  it("tells a person the gestures are off and can switch them on again", async () => {
+    const send = vi.spyOn(backend, "interaction").mockResolvedValue(interaction());
+    act(() => linkStore.set({ state: "connected", error: null }));
+    set(mission(), interaction({ mode: "standard" }));
+    render(<GestureControlPanel />);
+    fireEvent.click(screen.getByText("Turn them on"));
+    expect(send).toHaveBeenLastCalledWith({ mode: "mission" });
   });
 });
 
@@ -48,7 +81,7 @@ function set(m: MissionStatus, i: Interaction) {
 }
 
 describe("recognition feedback", () => {
-  const base = { latched: false, action: null, last: null, decision: null, now: Date.now() };
+  const base = { latched: false, action: null, last: null, decision: null, get now() { return Date.now(); } }; // read at use, not at collection
   it("goes waiting, recognising, accepted, executing, rejected, ready", () => {
     expect(derivePhase(base).key).toBe("waiting");
     expect(derivePhase({ ...base, decision: { kind: "holding", message: "Index: hold", command: "forward", gesture: "one" } }).key).toBe("recognizing");
@@ -75,7 +108,7 @@ describe("gesture control settings", () => {
     const send = vi.spyOn(backend, "interaction").mockResolvedValue(interaction({ mode: "standard" }));
     render(<GestureControlPanel />);
     await act(async () => { await Promise.resolve(); });
-    const mode = screen.getByRole("checkbox", { name: /Delivery mission gestures/ });
+    const mode = screen.getByRole("checkbox", { name: /Package Delivery gestures/ });
     fireEvent.click(mode);
     expect(send).toHaveBeenLastCalledWith({ mode: "mission" });
     const dynamic = screen.getByRole("checkbox", { name: /Dynamic commands/ }) as HTMLInputElement;

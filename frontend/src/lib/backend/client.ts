@@ -48,6 +48,10 @@ export class BackendClient implements GestroClient {
     return this.request("/dynamic/capture", "POST", { seconds });
   }
 
+  dynamicPosterUrl(number: number): string {
+    return `${apiBase()}/api/v1/dynamic/posters/${number}`;
+  }
+
   dynamicVideoUrl(number: number): string {
     return `${apiBase()}/api/v1/dynamic/videos/${number}`;
   }

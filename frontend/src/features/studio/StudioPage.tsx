@@ -11,7 +11,7 @@ import { useStore } from "../../lib/stores/createStore";
 import { isLive, linkStore, predictionHistoryStore, robotStore } from "../../lib/stores/stores";
 import { CameraPanel } from "./CameraPanel";
 import { ConnectPanel, LiveCameraPanel, LivePerformance } from "./Live";
-import { GestureControlSettings, InteractionStatus, MissionGuide } from "./GestureControl";
+import { DeliveryGuide, GestureControlSettings, InteractionStatus, useDeliveryGestures } from "./GestureControl";
 import { Readout } from "./Readout";
 import { DestinationPicker, NowCard } from "./SidePanels";
 import { SimulatorPanel } from "./SimulatorPanel";
@@ -53,6 +53,7 @@ function RenderMeasure() {
 
 export function Component() {
   const live = useStore(linkStore, isLive);
+  useDeliveryGestures();
   return (
     <>
       {live ? (
@@ -82,7 +83,7 @@ export function Component() {
           </Panel>
           <Panel title="Destination"><DestinationPicker /></Panel>
           <RobotStatusCard />
-          <Panel title="What to do now"><MissionGuide /></Panel>
+          <Panel title="Gesture guide"><DeliveryGuide /></Panel>
         </div>
       </div>
       {!live && <SimulatorPanel />}

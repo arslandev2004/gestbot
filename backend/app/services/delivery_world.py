@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections import deque
 
 PICKUP = (-2, 2)
+DEPOT = PICKUP  # where the robot returns to: the pickup cell, the start of every delivery
 DELIVERY = (2, -2)
 # The four numbered houses: the doorstep cell of each. Number 3 is the original delivery spot and the default.
 HOUSES = {1: (-2, -2), 2: (0, -2), 3: DELIVERY, 4: (2, 2)}
@@ -52,3 +53,31 @@ def reachable(start: tuple[int, int], goal: tuple[int, int]) -> bool:
                 seen.add(n)
                 queue.append(n)
     return False
+
+
+def plan_route(start: tuple[int, int], heading: str, goal: tuple[int, int], grid: int = GRID) -> list[str] | None:
+    """The fewest robot actions (forward, rotate, rotate_left, rotate_180) that drive from `start` facing `heading` to
+    `goal` through free cells only. [] when already there, None when no clear route exists."""
+    ways = ("up", "right", "down", "left")  # clockwise
+    steps = {"up": (0, -1), "right": (1, 0), "down": (0, 1), "left": (-1, 0)}
+    first = (start, heading)
+    came: dict = {first: None}
+    queue = deque([first])
+    while queue:
+        state = queue.popleft()
+        (x, y), way = state
+        if (x, y) == goal:
+            actions: list[str] = []
+            while came[state] is not None:
+                state, action = came[state]
+                actions.append(action)
+            return actions[::-1]
+        i = ways.index(way)
+        dx, dy = steps[way]
+        options = [("forward", ((x + dx, y + dy), way)), ("rotate_left", ((x, y), ways[(i - 1) % 4])),
+                   ("rotate", ((x, y), ways[(i + 1) % 4])), ("rotate_180", ((x, y), ways[(i + 2) % 4]))]
+        for action, nxt in options:
+            if nxt not in came and free(*nxt[0], grid):
+                came[nxt] = (state, action)
+                queue.append(nxt)
+    return None

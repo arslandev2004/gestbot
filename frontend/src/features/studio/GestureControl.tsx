@@ -1,52 +1,21 @@
 /* Controlling the delivery mission with gestures: the mode switches, the live status (waiting, recognising,
-   accepted, rejected, executing) and a guide that shows only the gestures that matter at this mission stage.
+   accepted, rejected, executing) and a guide that shows every gesture and when it can work.
    The backend decides everything; this only shows and switches. */
 import { useEffect, useState } from "react";
-import { HandDrawing } from "../../components/hand/HandDrawing";
+import { HandIllustration } from "../../components/hand/HandIllustration";
 import { Button } from "../../components/ui/Button";
 import { backend } from "../../lib/backend/client";
-import { COMMAND_NAMES, type RobotCommand } from "../../lib/gestures";
+import { DELIVERY_ACTIONS, availability, nextAction } from "../../lib/delivery";
+import { COMMAND_NAMES, findGesture, type RobotCommand } from "../../lib/gestures";
 import { useStore } from "../../lib/stores/createStore";
 import { createStore } from "../../lib/stores/createStore";
-import { decisionStore, dynamicStore, robotStore } from "../../lib/stores/stores";
+import { decisionStore, dynamicStore, isLive, linkStore, robotStore } from "../../lib/stores/stores";
 import { notify } from "../../lib/stores/ui";
-import type { Decision, Interaction, LastAction, MissionStatus } from "../../types/api";
+import type { Decision, Interaction, LastAction } from "../../types/api";
 
 /* The latest known interaction settings: from a request's answer, or from the live recognition events. */
 export const interactionStore = createStore<Interaction | null>(null);
 dynamicStore.subscribe(() => { const i = dynamicStore.get()?.interaction; if (i) interactionStore.set(i); });
-
-/* ---------- what the person should do now ---------- */
-export interface GuideItem { key: string; label: string; action: string; hand?: string; motion?: string; highlight?: boolean; experimental?: boolean }
-
-const MOVE: GuideItem[] = [
-  { key: "forward", label: "Thumbs up", action: "Go forward", hand: "like" },
-  { key: "backward", label: "Thumbs down", action: "Go backward", hand: "dislike" },
-  { key: "left", label: "Point to your left", action: "Turn left", hand: "point_left" },
-  { key: "right", label: "Point to your right", action: "Turn right", hand: "point_right" },
-];
-const SWIPES: GuideItem[] = [
-  { key: "d-fwd", label: "Lift your open palm", action: "Go forward (class 03)", motion: "up", experimental: true },
-  { key: "d-back", label: "Fold your palm down", action: "Go backward (class 04)", motion: "down", experimental: true },
-  { key: "d-right", label: "Sweep your hand to YOUR right", action: "Turn right (class 02)", motion: "right", experimental: true },
-  { key: "d-left", label: "Sweep your hand to YOUR left", action: "Turn left (class 01)", motion: "left", experimental: true },
-];
-export const STOP_ITEM: GuideItem = { key: "stop", label: "Open hand", action: "STOP", hand: "stop" };
-
-/* Pure: the gestures relevant to the current mission stage. */
-export function guideFor(mission: MissionStatus | null | undefined, interaction: Interaction | null): { title: string; items: GuideItem[]; note?: string } {
-  const dynamic = !!interaction?.dynamic;
-  const moves = [...MOVE, ...(dynamic ? SWIPES : [])];
-  if (!interaction || interaction.mode !== "mission") {
-    return { title: "Standard gestures", items: MOVE, note: "Turn on “Delivery mission gestures” to pick up and deliver with a Fist and an OK sign." };
-  }
-  if (!mission) return { title: "Connect to start the mission", items: moves };
-  if (mission.state === "delivery_completed") return { title: "Delivery completed", items: [], note: "Press Reset mission to play again." };
-  if (mission.can_pickup) return { title: "Ready to collect", items: [{ key: "pickup", label: "Closed fist", action: "Pick up", hand: "fist", highlight: true }, ...moves] };
-  if (mission.can_deliver) return { title: "At the destination", items: [{ key: "deliver", label: "OK sign", action: "Deliver", hand: "ok", highlight: true }, ...moves] };
-  if (mission.package === "on_robot") return { title: "Transporting: reach the orange spot", items: moves };
-  return { title: "Navigate to the pickup zone", items: moves };
-}
 
 /* ---------- what is happening right now ---------- */
 export interface Phase { key: "waiting" | "recognizing" | "accepted" | "rejected" | "executing" | "ready" | "stopped"; title: string; detail: string }
@@ -101,32 +70,59 @@ export function InteractionStatus() {
   );
 }
 
-/* ---------- the guide ---------- */
-function Arrow({ dir }: { dir: string }) {
-  const rot = { up: -90, down: 90, left: 180, right: 0 }[dir] ?? 0;
-  return <svg viewBox="0 0 40 40" className="size-10" aria-hidden><g transform={`rotate(${rot} 20 20)`}><path d="M6 20h24M22 11l9 9-9 9" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></g></svg>;
-}
-
-export function MissionGuide() {
-  const mission = useStore(robotStore, (r) => r.mission ?? null);
+/* ---------- the guide: every Package Delivery gesture, and whether it can work right now ---------- */
+export function DeliveryGuide() {
+  const robot = useStore(robotStore);
   const interaction = useStore(interactionStore);
-  const guide = guideFor(mission, interaction);
-  const items = [...guide.items, STOP_ITEM];
+  const live = useStore(linkStore, isLive);
+  const next = nextAction(robot);
+  const off = live && interaction !== null && interaction.mode !== "mission";
+  const now = robot.mission?.objective;
   return (
-    <section aria-label="Gestures for this step" data-testid="mission-guide" className="grid gap-2">
-      <h3 className="text-sm font-semibold" data-testid="guide-title">{guide.title}</h3>
-      {guide.note && <p className="text-xs text-muted">{guide.note}</p>}
-      <ul className="grid grid-cols-2 gap-2">
-        {items.map((g) => (
-          <li key={g.key} data-testid={`guide-${g.key}`} data-highlight={g.highlight || undefined}
-            className={`flex items-center gap-2 rounded-md border px-2 py-1.5 ${g.key === "stop" ? "border-error" : g.highlight ? "border-primary bg-tint" : "border-line"}`}>
-            {g.hand ? <HandDrawing label={g.hand} title="" className="h-14 w-12 shrink-0 text-text" /> : <span className="shrink-0 text-text"><Arrow dir={g.motion ?? "right"} /></span>}
-            <span className="min-w-0 text-xs leading-tight"><strong className="block text-sm">{g.action}</strong>{g.label}{g.experimental && <em className="block text-warning">experimental</em>}</span>
-          </li>
-        ))}
+    <section aria-label="Package Delivery gestures" data-testid="delivery-guide" className="grid gap-2">
+      {now && <p className="text-sm" data-testid="guide-now"><span className="text-muted">Right now: </span><strong>{now}</strong></p>}
+      {off && (
+        <p role="status" className="rounded-md border border-warning px-2 py-1.5 text-xs" data-testid="guide-off">
+          Package Delivery gestures are off.{" "}
+          <button type="button" className="font-semibold underline" onClick={() => void backend.interaction({ mode: "mission" }).then((i) => interactionStore.set(i), () => undefined)}>Turn them on</button>
+        </p>
+      )}
+      <ul className="grid gap-1.5">
+        {DELIVERY_ACTIONS.map((action) => {
+          const can = availability(action, robot);
+          const highlight = next === action.id;
+          const stop = action.id === "stop";
+          return (
+            <li key={action.id} data-testid={`guide-${action.id}`} data-available={can.ok} data-highlight={highlight || undefined}
+              className={`flex items-center gap-2 rounded-md border px-2 py-1.5 ${stop ? "border-error" : highlight ? "border-primary bg-tint" : "border-line"} ${can.ok ? "" : "opacity-70"}`}>
+              <span className="flex shrink-0 items-center gap-0.5">
+                {action.gestures.map((label, i) => (
+                  <HandIllustration key={label} label={label} title={`${findGesture(label)?.name ?? label} hand`} className={i === 0 ? "h-16 w-14" : "h-12 w-10"} />
+                ))}
+              </span>
+              <span className="min-w-0 text-xs leading-tight">
+                <strong className="block text-sm">{action.name}</strong>
+                {action.how}
+                <span className={`mt-0.5 block font-medium ${can.ok ? "text-success" : "text-muted"}`} data-testid={`guide-${action.id}-when`}>
+                  {can.ok ? (highlight ? `Do it now: ${can.reason}` : can.reason) : `Not now: ${can.reason}`}
+                </span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
+}
+
+/* Package Delivery uses its own gesture set while its page is open, and only then: other pages keep the standard one. */
+export function useDeliveryGestures() {
+  const live = useStore(linkStore, isLive);
+  useEffect(() => {
+    if (!live) return undefined;
+    backend.interaction({ mode: "mission" }).then((i) => interactionStore.set(i), () => undefined);
+    return () => { void backend.interaction({ mode: "standard", dynamic: false }).then((i) => interactionStore.set(i), () => undefined); };
+  }, [live]);
 }
 
 /* ---------- the switches ---------- */
@@ -143,7 +139,7 @@ export function GestureControlSettings() {
     <div className="grid gap-2 text-sm" data-testid="gesture-settings">
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={current.mode === "mission"} disabled={busy} onChange={(e) => apply({ mode: e.target.checked ? "mission" : "standard" })} />
-        <span><strong>Delivery mission gestures</strong> <span className="text-muted">Fist = Pick up, OK = Deliver (a Fist no longer pauses)</span></span>
+        <span><strong>Package Delivery gestures</strong> <span className="text-muted">on by default: thumbs move, 1 / 2 / 3 fingers turn, Fist picks up, OK delivers, Call returns to the depot</span></span>
       </label>
       <label className="flex flex-wrap items-center gap-2">
         <span>Gestures used</span>
@@ -179,7 +175,7 @@ export function GestureControlPanel() {
   return (
     <div className="grid gap-4 p-4" data-testid="gesture-control">
       <InteractionStatus />
-      <MissionGuide />
+      <DeliveryGuide />
       <GestureControlSettings />
     </div>
   );

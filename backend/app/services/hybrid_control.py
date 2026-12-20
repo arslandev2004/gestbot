@@ -24,12 +24,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app.api.websocket.manager import EventManager
+from app.core.behaviour import load_behaviour
 from app.schemas.events import EventType
 from app.services.gesture_catalogue import load_catalogue
 from app.services.robot_state_service import NAMES, RobotStateService
 from gesturecontrol.vision.config import REPOSITORY
 
 CONFIG = REPOSITORY / "configs" / "mission_gestures.json"
+DELIVERY_CONFIG = REPOSITORY / "configs" / "delivery_gestures.json"
 SOURCE = "dynamic_gesture"
 SWAP = {"rotate": "rotate_left", "rotate_left": "rotate", "forward": "backward", "backward": "forward"}
 
@@ -38,14 +40,30 @@ def load_profile(path: Path = CONFIG) -> dict:
     return json.loads(path.read_text(encoding="utf8"))
 
 
+def load_delivery(path: Path = DELIVERY_CONFIG) -> dict:
+    """The Package Delivery static gesture profile. Refuses a file that could weaken the safety stop."""
+    delivery = json.loads(path.read_text(encoding="utf8"))
+    mapping = delivery["mapping"]
+    stops = load_behaviour().instant_stop
+    if any(mapping.get(label) != "stop" for label in stops) or \
+            any(command == "stop" and label not in stops for label, command in mapping.items()):
+        raise ValueError("delivery gestures: the stop gestures must map to stop, and only they may")
+    unknown = {command for command in mapping.values() if command not in NAMES}
+    if unknown or any(label.startswith("point_") for label in mapping):
+        raise ValueError(f"delivery gestures: unknown commands {sorted(unknown)} or geometric pointing in the mapping")
+    return delivery
+
+
 class HybridController:
     def __init__(self, robot: RobotStateService, events: EventManager, profile: dict | None = None,
-                 threshold: float | None = None, clock: Callable[[], float] = time.monotonic):
+                 threshold: float | None = None, clock: Callable[[], float] = time.monotonic,
+                 delivery: dict | None = None):
         self.robot, self.events, self._clock = robot, events, clock
         self.profile = profile or load_profile()
+        self.delivery = delivery or load_delivery()
         self._threshold = threshold
         self._lock = threading.RLock()
-        self.mode = "standard"      # "mission": fist = pick up, OK = deliver
+        self.mode = self.delivery.get("default_mode", "standard")  # "mission": the Package Delivery gestures (on by default)
         self.sources = "hybrid"     # "hybrid" | "static" | "dynamic"
         self.dynamic = False        # opt-in; never persists past a camera session
         self.swap = False           # flip left/right (and up/down) if the camera or the person is reversed
@@ -85,8 +103,25 @@ class HybridController:
             self.dynamic = False
             self.cancel("camera session ended")
 
+    def static_mapping(self) -> dict[str, str] | None:
+        """The whole static mapping while the delivery gestures are on (it replaces the standard one), else None."""
+        return dict(self.delivery["mapping"]) if self.mode == "mission" else None
+
     def static_overrides(self) -> dict[str, str]:
-        return dict(self.profile["static_overrides"]) if self.mode == "mission" else {}
+        """What the delivery gestures add to or change in the standard mapping (informational)."""
+        mapping = self.static_mapping()
+        return {} if mapping is None else {k: v for k, v in mapping.items() if v != "stop"}
+
+    def repeat_commands(self) -> frozenset[str] | None:
+        """Commands that repeat while the gesture stays in view, in delivery mode; None = use the standard setting."""
+        return frozenset(self.delivery.get("repeat_while_held", [])) if self.mode == "mission" else None
+
+    def stable_ms(self, command: str, default: int) -> int:
+        return int(self.delivery.get("stable_ms", {}).get(command, default)) if self.mode == "mission" else default
+
+    def busy_gated(self) -> frozenset[str]:
+        """Commands that wait for the robot to finish what it is doing instead of cutting it short."""
+        return frozenset(self.delivery.get("busy_gated", [])) if self.mode == "mission" else frozenset()
 
     def dynamic_map(self) -> dict[int, str]:
         if self.mode != "mission":

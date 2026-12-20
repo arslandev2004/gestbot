@@ -28,7 +28,8 @@ HEADINGS = ("up", "right", "down", "left")  # clockwise
 STEPS = {"up": (0, -1), "right": (1, 0), "down": (0, 1), "left": (-1, 0)}
 NAMES = {"start": "Start", "pause": "Pause", "resume_pause": "Continue",
          "forward": "Go forward", "backward": "Go backward", "rotate": "Turn right",
-         "rotate_left": "Turn left", "home": "Return to centre", "faster": "Speed up",
+         "rotate_left": "Turn left", "rotate_180": "Turn around", "return_depot": "Return to depot",
+         "home": "Return to centre", "faster": "Speed up",
          "slower": "Slow down", "mute": "Mute", "greet": "Say hello", "happy": "Happy",
          "disappointed": "Sad", "celebrate": "Celebrate", "dance": "Dance", "confirm": "Nod yes",
          "attention": "Pay attention", "stop": "Stop", "pickup": "Pick up", "deliver": "Deliver",
@@ -74,6 +75,8 @@ class RobotStateService:
         self._commands = self._blocked = self._event_seq = 0
         self._event: MissionEvent | None = None
         self._motion = None
+        self._route: list[str] = []  # the actions still to do on the way back to the depot
+        self._returning = False  # driving back to the depot, until its last action has finished
         self._chosen, self._preview = False, None
 
     def _selecting(self) -> bool:
@@ -105,7 +108,10 @@ class RobotStateService:
         else:
             state = "navigate_to_pickup" if self._began is not None else "ready"
             objective = "Press Pick up" if can_pickup else "Drive to the teal pickup zone"
+        can_return = (self._pkg != "on_robot" and here != world.DEPOT and not self._returning
+                      and world.reachable(here, world.DEPOT) and not self._status.latched)
         return MissionStatus(
+            can_return=can_return, returning=self._returning, depot=Position(x=world.DEPOT[0], y=world.DEPOT[1]),
             state=state, package=self._pkg, objective=objective, commands=self._commands, blocked=self._blocked,
             started_at=self._began_at, finished_at=self._finished_at, elapsed_s=self._elapsed,
             can_pickup=can_pickup, can_deliver=can_deliver, pickup=Position(x=world.PICKUP[0], y=world.PICKUP[1]),
@@ -163,6 +169,7 @@ class RobotStateService:
         """Always succeeds; repeating it changes nothing."""
         with self._lock:
             undone = self._cancel_motion()
+            self._route, self._returning = [], False  # a stop also ends the drive back to the depot
             self._ends_at = self._remaining = self._preview = None
             if self._status.state == RobotState.STOPPED:
                 return False
@@ -190,7 +197,7 @@ class RobotStateService:
                                              {"state": str(self._status.state)})
             self._ends_at = self._remaining = None
             self._last_input = self._clock()
-            self._clear_mission()
+            self._clear_mission()  # also forgets any drive back to the depot
             self._note("reset", True, "Mission reset: robot, package and counters are back at the start.")
             return self._set(RobotState.IDLE, reason, action=None, position=Position(), heading="right",
                              speed=self.behaviour.speed.default, muted=False)
@@ -233,6 +240,7 @@ class RobotStateService:
             if self._status.state not in ENGAGED:
                 return False  # nothing is moving
             undone = self._cancel_motion()
+            self._route, self._returning = [], False
             self._ends_at = self._remaining = None
             return self._set(RobotState.DISCONNECTED, "client_disconnected", action=None, **undone)
 
@@ -251,6 +259,12 @@ class RobotStateService:
                 if now >= self._ends_at:
                     self._ends_at = self._motion = None
                     self._last_input = now  # the idle wait starts after the action
+                    if self._route and self._next_route_step():
+                        return  # the next action of the drive back to the depot has begun
+                    if self._returning:
+                        self._returning = False
+                        if not self._route:
+                            self._note("return", True, "Back at the depot.")
                     self._set(RobotState.ACTIVE, "action_finished", action=None)
             elif now - self._last_input >= self.behaviour.idle_after_s:
                 self._set(RobotState.IDLE, "no_gesture_timeout", action=None)
@@ -270,7 +284,7 @@ class RobotStateService:
             self._set(self._status.state, self._status.reason, last_action=record)
             return done
 
-    def _apply(self, command: str, reason: str) -> tuple[bool, str]:
+    def _apply(self, command: str, reason: str, internal: bool = False) -> tuple[bool, str]:
         behaviour, status = self.behaviour, self._status
         name = NAMES[command]
         if command == "stop":
@@ -299,7 +313,9 @@ class RobotStateService:
             self.pause(reason)
             return True, "Paused"
         if status.state == RobotState.PAUSED:
-            return False, f"{name} ignored: the robot is paused. Show OK to continue."
+            return False, f"{name} ignored: the robot is paused. Press Continue."
+        if self._returning and not internal and command != "start":
+            return False, f"{name} ignored: the robot is driving back to the depot. Show an open hand to stop it."
         if command == "start":
             self._ends_at = None
             self._set(RobotState.ACTIVE, reason, action=None)
@@ -308,6 +324,8 @@ class RobotStateService:
             return self._menu(command, reason)
         if command in ("pickup", "deliver"):
             return self._handle(command, reason)
+        if command == "return_depot":
+            return self._return_to_depot(reason)
         level = status.speed - 1
         if command in WALKS:
             way = WALKS[command]
@@ -350,14 +368,14 @@ class RobotStateService:
             duration, state, changes = behaviour.move_ms[level], RobotState.MOVING, {
                 "position": Position()}
             message = "Going back to the centre"
-        elif command in ("rotate", "rotate_left"):
-            turn = 1 if command == "rotate" else -1
+        elif command in ("rotate", "rotate_left", "rotate_180"):
+            turn = {"rotate": 1, "rotate_left": -1, "rotate_180": 2}[command]
             heading = HEADINGS[(HEADINGS.index(status.heading) + turn) % 4]
             if not self._moving():
                 self._motion = (status.position, status.heading)
-            duration, state, changes = behaviour.rotate_ms[level], RobotState.ROTATING, {
+            duration, state, changes = behaviour.rotate_ms[level] * (2 if turn == 2 else 1), RobotState.ROTATING, {
                 "heading": heading}
-            message = f"Turned to face {heading}"
+            message = f"Turned around to face {heading}" if turn == 2 else f"Turned to face {heading}"
         else:
             state, changes, message = EXPRESSIONS[command], {}, name
             duration = {"attention": behaviour.attention_ms,
@@ -365,6 +383,45 @@ class RobotStateService:
         self._ends_at = self._clock() + duration / 1000
         self._set(state, reason, action=command, **changes)
         return True, message
+
+    def _return_to_depot(self, reason: str) -> tuple[bool, str]:
+        """Drive back to the depot (the pickup cell) around the obstacles, one ordinary action at a time. Only while
+        the package is not on the tray: a carried package is delivered first. STOP ends it at once."""
+        status = self._status
+        here = (status.position.x, status.position.y)
+        why = None
+        if self._pkg == "on_robot":
+            why = f"Return to depot refused: the package is on the tray. Deliver it to house {self._destination} first."
+        elif here == world.DEPOT:
+            why = "Already at the depot."
+        elif self._returning:
+            why = "Already driving back to the depot."
+        elif self._moving():
+            why = "Wait until the robot has stopped moving."
+        if why:
+            self._note("return", False, why)
+            return False, why
+        plan = world.plan_route(here, status.heading, world.DEPOT, self.behaviour.grid)
+        if plan is None:
+            return self._block("Return to depot blocked: obstacles leave no clear route")
+        self._route, self._returning = plan[1:], True
+        done, message = self._apply(plan[0], reason, internal=True)
+        if not done:
+            self._route, self._returning = [], False
+            self._note("return", False, f"Return to depot stopped: {message}")
+            return False, message
+        message = f"Returning to the depot ({len(plan)} actions). Show an open hand to stop."
+        self._note("return", True, message)
+        return True, message
+
+    def _next_route_step(self) -> bool:
+        """The previous action of the drive back has finished: begin the next one. False ends the drive."""
+        command = self._route.pop(0)
+        done, message = self._apply(command, "route:return_depot", internal=True)
+        if not done:
+            self._route, self._returning = [], False
+            self._note("return", False, f"Return to depot stopped: {message}")
+        return done
 
     def _menu(self, command: str, reason: str) -> tuple[bool, str]:
         """Choosing the house by hand. Nothing here moves the robot."""

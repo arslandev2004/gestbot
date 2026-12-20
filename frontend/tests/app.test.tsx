@@ -109,14 +109,15 @@ describe("application", () => {
     expect(screen.getByRole("tab", { name: "Live test" })).toBeTruthy();
   });
 
-  it("filters the gesture guide and opens a gesture", async () => {
+  it("filters the gesture library and opens a gesture", async () => {
     const { user } = await open("/library", "Gesture Library");
-    expect(screen.getByText("21 of 21 shown")).toBeTruthy();
-    await user.type(screen.getByRole("searchbox"), "turn");
-    expect(screen.getByText("2 of 21 shown")).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: /Point right.*Turn right/ }));
-    await screen.findByRole("heading", { level: 1, name: "Point right" });
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
+    expect(screen.getByText("1–8 of 21")).toBeTruthy();
+    await user.type(screen.getByRole("searchbox"), "point right");
+    expect(screen.getByText("1–1 of 1")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "View details: Point right" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Point right" })).toBeTruthy();
+    expect(within(dialog).getByText("Turn right")).toBeTruthy();
   });
 
   it("changes and remembers the theme", async () => {

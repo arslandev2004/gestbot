@@ -82,7 +82,8 @@ export class RobotMotion {
     }
     const heading = nearest(this.turn.to, DEGREES[status.heading]);
     if (heading !== this.turn.to) {
-      this.turn = { from: at(this.turn, this.t), to: heading, start: this.t, ms: ms(timing.rotateMs) };
+      const quarters = Math.max(1, Math.round(Math.abs(heading - this.turn.to) / 90)); // a half turn takes twice as long
+      this.turn = { from: at(this.turn, this.t), to: heading, start: this.t, ms: ms(timing.rotateMs * quarters) };
     }
     const pkg = status.mission?.package ?? "at_pickup";
     if (pkg !== this.pkg) {

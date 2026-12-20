@@ -30,9 +30,9 @@ HALTED = (RobotState.STOPPED, RobotState.DISCONNECTED)  # only Resume releases t
 ENGAGED = tuple(s for s in RobotState if s not in (*HALTED, RobotState.IDLE))
 
 Heading = Literal["up", "right", "down", "left"]
-Command = Literal["start", "pause", "resume_pause", "forward", "backward", "rotate", "rotate_left", "faster", "slower", "mute",
-                  "happy", "disappointed", "celebrate", "dance", "confirm", "attention", "greet", "home", "pickup", "deliver",
-                  "walk_up", "walk_down", "walk_left", "walk_right"]
+Command = Literal["start", "pause", "resume_pause", "forward", "backward", "rotate", "rotate_left", "rotate_180", "faster", "slower",
+                  "mute", "happy", "disappointed", "celebrate", "dance", "confirm", "attention", "greet", "home", "pickup", "deliver",
+                  "return_depot", "walk_up", "walk_down", "walk_left", "walk_right"]
 
 
 class Position(BaseModel):
@@ -57,7 +57,7 @@ class DestinationRequest(BaseModel):
 
 class MissionEvent(BaseModel):
     """What the last pickup / delivery / blocked move did; `seq` changes with every one so the UI can flash it."""
-    kind: Literal["pickup", "deliver", "blocked", "stopped", "reset", "destination"]
+    kind: Literal["pickup", "deliver", "blocked", "stopped", "reset", "destination", "return"]
     ok: bool
     message: str
     seq: int
@@ -75,6 +75,9 @@ class MissionStatus(BaseModel):
     elapsed_s: float | None = None  # set when the delivery completes
     can_pickup: bool = False
     can_deliver: bool = False
+    can_return: bool = False  # not carrying the package, not at the depot already, and a clear route exists
+    returning: bool = False  # driving back to the depot by itself
+    depot: Position = Position()
     pickup: Position
     delivery: Position
     pickup_radius: int = 1

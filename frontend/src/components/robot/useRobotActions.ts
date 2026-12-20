@@ -31,7 +31,7 @@ export function useRobotActions() {
   }, []);
   const run = useCallback((command: RobotCommand) => {
     if (!isLive(linkStore.get())) {
-      if (command === "pickup" || command === "deliver") {
+      if (command === "pickup" || command === "deliver" || command === "return_depot") {
         announce("Package delivery needs the connected backend. Connect first.");
         return;
       }

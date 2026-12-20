@@ -1,7 +1,7 @@
 import { Video } from "lucide-react";
 import { useParams } from "react-router";
 import { NotFound } from "../../components/feedback/RouteError";
-import { HandDrawing } from "../../components/hand/HandDrawing";
+import { HandIllustration } from "../../components/hand/HandIllustration";
 import { ButtonLink } from "../../components/ui/Button";
 import { Facts } from "../../components/ui/Facts";
 import { Panel } from "../../components/ui/Panel";
@@ -14,9 +14,8 @@ export function Component() {
   if (!gesture) return <NotFound />;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Panel title="Drawing" aside={<span className="text-sm text-muted">placeholder illustration</span>}>
-        <HandDrawing label={gesture.label} className="h-72 w-full"
-          title={`Placeholder drawing of ${gesture.name}`} />
+      <Panel title="Hand shape" aside={<span className="text-sm text-muted">drawing, not a photograph</span>}>
+        <HandIllustration label={gesture.label} className="mx-auto h-72 w-auto" title={`Drawing of the ${gesture.name} hand shape`} />
       </Panel>
       <Panel title="How to make it">
         <div className="grid gap-4">
@@ -26,7 +25,6 @@ export function Component() {
             ["Robot action", gesture.action],
             ["Towards the camera", VIEWS[gesture.view]],
             ["Which hand", "Left or right; same action"],
-            ["Model label", gesture.label],
             ["Can be confused with", gesture.confusedWith ? gestureName(gesture.confusedWith) : "Nothing notable"],
           ]} />
           {gesture.note && <p className="text-sm text-warning">{gesture.note}</p>}

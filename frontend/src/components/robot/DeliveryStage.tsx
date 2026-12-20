@@ -280,7 +280,7 @@ export function DeliveryStage({ className }: { className?: string }) {
         m.fx = m.x; m.fy = m.y; m.tx = r.position.x; m.ty = r.position.y; m.pt0 = now(); m.pdur = reduce ? 0 : settling ? 350 : (MOVE_MS[level] ?? 1600);
       }
       if (Math.round(ta - m.ta) !== 0) {
-        m.fa = m.a; m.ta = ta; m.at0 = now(); m.adur = reduce ? 0 : settling ? 350 : (ROTATE_MS[level] ?? 1000);
+        m.fa = m.a; m.ta = ta; m.at0 = now(); m.adur = reduce ? 0 : settling ? 350 : (ROTATE_MS[level] ?? 1000) * Math.max(1, Math.round(Math.abs(ta - m.fa) / 90));
       }
       const pkg = r.mission?.package ?? "at_pickup";
       if (pkg !== m.pkg) { m.kx = m.px; m.ky = m.py; m.pkg = pkg; m.k0 = now(); m.kdur = reduce ? 0 : 480; }

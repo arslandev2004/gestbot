@@ -20,39 +20,48 @@ function mount(registry: Promise<GestureRegistry>) {
 beforeEach(() => registryStore.set({ status: "idle", registry: null }));
 afterEach(() => { vi.restoreAllMocks(); linkStore.reset(); registryStore.reset(); testRequestStore.set(null); });
 
+const cards = () => document.querySelectorAll("ul > li[data-testid^='action-'], ul > li[data-testid^='unsupported-']");
+const search = () => screen.getByRole("searchbox");
+
 describe("robot command guide", () => {
-  it("is organised by what the robot does, not by dataset class", async () => {
+  it("is organised by what the robot does, in pages of eight cards, not by dataset class", async () => {
     mount(Promise.resolve(REGISTRY));
-    await waitFor(() => screen.getByTestId("section-navigation"));
-    for (const c of ["navigation", "robot_movement", "social", "system"]) expect(screen.getByTestId(`section-${c}`)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Navigation" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Social interaction" })).toBeTruthy();
+    await waitFor(() => expect(cards()).toHaveLength(8));
     expect(screen.queryAllByTestId(/^dynamic-guide-/)).toHaveLength(0); // not a wall of dataset cards
-    const primary = [...document.querySelectorAll("[data-testid^='dynamic-']")].filter((n) => !n.closest("[data-testid='section-experimental']"));
-    expect(primary.length).toBeLessThan(10); // the 27 classes are not all on the main screen: most sit under Experimental
+    for (const name of ["Navigation", "Robot movement", "Social interaction", "System control"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Experimental" })).toBeNull(); // the experimental classes live under Hand movements
+    expect(screen.getByRole("button", { name: "Page 2" })).toBeTruthy();
+    expect(cards()[0]?.parentElement?.className).toContain("xl:grid-cols-4");
   });
 
-  it("shows static as enabled and dynamic as proposed, never enabled, with recognition indicators", async () => {
+  it("actions that have a gesture come first, each with a drawn hand or a clip", async () => {
     mount(Promise.resolve(REGISTRY));
-    await waitFor(() => screen.getByTestId("action-greet"));
-    const greet = within(screen.getByTestId("action-greet"));
-    expect(greet.getByText("Static · E8")).toBeTruthy();
-    expect(greet.getByText("Dynamic · SVM")).toBeTruthy();
-    expect(greet.getByText("Greet (wave)")).toBeTruthy();
-    expect(greet.getByText("Proposed, not enabled")).toBeTruthy();
-    expect(screen.queryAllByText("Enabled").length).toBeGreaterThan(0); // the static ones
-    expect(within(screen.getByTestId("dynamic-12")).queryByText("Enabled")).toBeNull();
+    await waitFor(() => expect(cards()).toHaveLength(8));
+    for (const card of cards()) expect(card.querySelector("svg[data-label], img, [data-testid=media-empty]")).toBeTruthy();
+    expect(screen.getByTestId("action-forward").querySelector("svg[data-label='one']")).toBeTruthy();
+  });
+
+  it("opens an action with its hand pose and movement, each with Practise, and never shows a dynamic gesture as enabled", async () => {
+    mount(Promise.resolve(REGISTRY));
+    await waitFor(() => expect(cards()).toHaveLength(8));
+    fireEvent.change(search(), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: /View details: Say hello/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Greet (wave)")).toBeTruthy();
+    expect(dialog.querySelectorAll("[data-testid^='static-']").length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByRole("button", { name: /Practise/ }).length).toBeGreaterThan(1);
+    expect(dialog.textContent).toContain("Proposed, not enabled");
+    expect(dialog.textContent).not.toMatch(/\bEnabled\b/);
     expect(REGISTRY.dynamic.some((d) => dynamicStatus(d).text === "Enabled")).toBe(false);
   });
 
-  it("states what the robot cannot do and keeps experimental gestures apart", async () => {
+  it("states what the robot cannot do instead of faking it", async () => {
     mount(Promise.resolve(REGISTRY));
-    await waitFor(() => screen.getByTestId("section-experimental"));
-    const missing = notYetSupported(REGISTRY, "robot_movement").map((d) => d.class_id);
-    expect(missing).toEqual(expect.arrayContaining([3, 10, 16, 17]));
+    await waitFor(() => expect(cards()).toHaveLength(8));
+    const missing = notYetSupported(REGISTRY, "robot_movement");
+    expect(missing.map((d) => d.class_id)).toEqual(expect.arrayContaining([3, 10, 16, 17]));
+    fireEvent.change(search(), { target: { value: missing.find((d) => d.class_id === 3)?.functional_intent ?? "" } });
     expect(screen.getByTestId("unsupported-3").textContent).toContain("The robot has no such action yet");
-    expect(screen.getByTestId("section-experimental").textContent).toContain("never control the robot");
-    expect(screen.getByTestId("mirror-note").textContent).toContain("mirrored");
   });
 
   it("the registry reaches each action's own gestures only", () => {
@@ -62,10 +71,24 @@ describe("robot command guide", () => {
     expect(actionsIn(REGISTRY, "system").find((a) => a.id === "stop")?.dynamics).toHaveLength(0); // no dynamic STOP
   });
 
-  it("Try gesture opens the Practice Lab with that gesture chosen", async () => {
+  it("filters by category, and the page returns to 1 when the filter changes", async () => {
     mount(Promise.resolve(REGISTRY));
-    await waitFor(() => screen.getByTestId("dynamic-12"));
-    fireEvent.click(within(screen.getByTestId("dynamic-12")).getByRole("button", { name: /Try gesture/ }));
+    await waitFor(() => expect(cards()).toHaveLength(8));
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    expect(screen.getByTestId("gesture-count").textContent).toMatch(/^9–/);
+    fireEvent.click(screen.getByRole("button", { name: "Social interaction" }));
+    expect(screen.getByTestId("gesture-count").textContent).toMatch(/^1–/);
+    fireEvent.change(search(), { target: { value: "zzzz" } });
+    expect(screen.getByText("No command matches")).toBeTruthy();
+  });
+
+  it("Practise opens the Practice Lab with that gesture chosen", async () => {
+    mount(Promise.resolve(REGISTRY));
+    await waitFor(() => expect(cards()).toHaveLength(8));
+    fireEvent.change(search(), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: /View details: Say hello/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(within(dialog).getByTestId("dynamic-12")).getByRole("button", { name: /Practise/ }));
     expect(testRequestStore.get()).toEqual({ model: "dynamic_svm", expected: "class_12" });
     expect(screen.getByTestId("where").textContent).toBe("/practice?section=advanced&mode=model");
   });
@@ -78,11 +101,11 @@ describe("robot command guide", () => {
     await waitFor(() => screen.getByRole("alert"));
     vi.spyOn(backend, "gestureRegistry").mockResolvedValue(REGISTRY);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => screen.getByTestId("action-greet"));
+    await waitFor(() => expect(cards()).toHaveLength(8));
   });
 
   it("without the backend it loads nothing", () => {
     render(<MemoryRouter><ControlGuide /></MemoryRouter>);
-    expect(screen.getByText(/Connect to the backend/)).toBeTruthy();
+    expect(screen.getByText(/Connect to the backend to load/)).toBeTruthy();
   });
 });
