@@ -56,16 +56,16 @@ python scripts/verify_isolation.py
 
 The second command checks that MediaPipe runs with no network access.
 
-**4. Add the gesture model**
+**4. Gesture models**
 
-The trained model is **not in Git**. Copy these two files from a computer that has them into `artifacts/models/experiments/`:
+The two models the app needs at start-up are included in Git, so there is nothing to copy:
 
 ```
-random_forest_exp_e8_v1.joblib
-random_forest_exp_e8_v1.json
+artifacts/models/experiments/random_forest_exp_e8_v1.joblib (+ .json)    static gestures
+artifacts/results/dynamic_experiment/run_reduced6/models/final_A_svm.joblib (+ .contract.json)    movements
 ```
 
-No copy? See [Train the model yourself](#train-the-model-yourself).
+If a file is missing (for example the repository was copied without them), copy them from a computer that has them. No copy? See [Train the model yourself](#train-the-model-yourself).
 
 **5. Build the web page**
 
