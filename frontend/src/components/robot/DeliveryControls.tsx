@@ -46,7 +46,6 @@ export function DeliveryControls() {
             <Button className="min-w-11 px-0" aria-label="Slower" disabled={latched || speed === 1} onClick={() => run("slower")}>−</Button>
             <span className="tabular-nums">Speed {speed} of 3</span>
             <Button className="min-w-11 px-0" aria-label="Faster" disabled={latched || speed === 3} onClick={() => run("faster")}>+</Button>
-            <span className="ml-auto text-xs text-muted">Stop is instant. Only Resume releases it.</span>
           </div>
         </div>
       </div>

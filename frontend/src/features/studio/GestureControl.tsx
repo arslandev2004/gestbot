@@ -1,6 +1,7 @@
 /* Controlling the delivery mission with gestures: the mode switches, the live status (waiting, recognising,
    accepted, rejected, executing) and a guide that shows every gesture and when it can work.
    The backend decides everything; this only shows and switches. */
+import { ChevronDown, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { HandIllustration } from "../../components/hand/HandIllustration";
 import { Button } from "../../components/ui/Button";
@@ -9,7 +10,7 @@ import { DELIVERY_ACTIONS, availability, nextAction } from "../../lib/delivery";
 import { COMMAND_NAMES, findGesture, type RobotCommand } from "../../lib/gestures";
 import { useStore } from "../../lib/stores/createStore";
 import { createStore } from "../../lib/stores/createStore";
-import { decisionStore, dynamicStore, isLive, linkStore, robotStore } from "../../lib/stores/stores";
+import { decisionStore, dynamicStore, isLive, linkStore, predictionStore, robotStore } from "../../lib/stores/stores";
 import { notify } from "../../lib/stores/ui";
 import type { Decision, Interaction, LastAction } from "../../types/api";
 
@@ -70,47 +71,75 @@ export function InteractionStatus() {
   );
 }
 
-/* ---------- the guide: every Package Delivery gesture, and whether it can work right now ---------- */
+/* ---------- the Gesture Assistant: every Package Delivery gesture, whether it can work right now, and what to do next ---------- */
+const SHORT: Record<string, string> = {
+  forward: "Thumbs up. Hold to keep walking.", backward: "Thumbs down. Hold to step back.", left: "One finger up.", right: "Two fingers up.",
+  around: "Three fingers up.", pickup: "Make a fist in the teal zone.", deliver: "OK sign on the orange spot.", depot: "Phone sign. Hold a moment.", stop: "Open hand. Works any time.",
+};
+const ASSISTANT_KEY = "gestro.assistant";
+const assistantOpen = () => { try { return localStorage.getItem(ASSISTANT_KEY) !== "closed"; } catch { return true; } };
+
 export function DeliveryGuide() {
   const robot = useStore(robotStore);
   const interaction = useStore(interactionStore);
   const live = useStore(linkStore, isLive);
+  const seen = useStore(predictionStore, (list) => list.find((p) => p.status === "recognized")?.label ?? null);
+  const [open, setOpen] = useState(assistantOpen);
+  const toggle = () => setOpen((o) => { try { localStorage.setItem(ASSISTANT_KEY, o ? "closed" : "open"); } catch { /* storage can be blocked */ } return !o; });
   const next = nextAction(robot);
+  const suggestion = DELIVERY_ACTIONS.find((a) => a.id === next);
   const off = live && interaction !== null && interaction.mode !== "mission";
   const now = robot.mission?.objective;
   return (
-    <section aria-label="Package Delivery gestures" data-testid="delivery-guide" className="grid gap-2">
-      {now && <p className="text-sm" data-testid="guide-now"><span className="text-muted">Right now: </span><strong>{now}</strong></p>}
-      {off && (
-        <p role="status" className="rounded-md border border-warning px-2 py-1.5 text-xs" data-testid="guide-off">
-          Package Delivery gestures are off.{" "}
-          <button type="button" className="font-semibold underline" onClick={() => void backend.interaction({ mode: "mission" }).then((i) => interactionStore.set(i), () => undefined)}>Turn them on</button>
-        </p>
-      )}
-      <ul className="grid gap-1.5">
-        {DELIVERY_ACTIONS.map((action) => {
-          const can = availability(action, robot);
-          const highlight = next === action.id;
-          const stop = action.id === "stop";
-          return (
-            <li key={action.id} data-testid={`guide-${action.id}`} data-available={can.ok} data-highlight={highlight || undefined}
-              className={`flex items-center gap-2 rounded-md border px-2 py-1.5 ${stop ? "border-error" : highlight ? "border-primary bg-tint" : "border-line"} ${can.ok ? "" : "opacity-70"}`}>
-              <span className="flex shrink-0 items-center gap-0.5">
-                {action.gestures.map((label, i) => (
-                  <HandIllustration key={label} label={label} title={`${findGesture(label)?.name ?? label} hand`} className={i === 0 ? "h-16 w-14" : "h-12 w-10"} />
-                ))}
-              </span>
-              <span className="min-w-0 text-xs leading-tight">
-                <strong className="block text-sm">{action.name}</strong>
-                {action.how}
-                <span className={`mt-0.5 block font-medium ${can.ok ? "text-success" : "text-muted"}`} data-testid={`guide-${action.id}-when`}>
-                  {can.ok ? (highlight ? `Do it now: ${can.reason}` : can.reason) : `Not now: ${can.reason}`}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+    <section aria-label="Package Delivery gestures" data-testid="delivery-guide" className="overflow-hidden rounded-xl border border-line bg-surface">
+      <button type="button" onClick={toggle} aria-expanded={open} aria-controls="assistant-body"
+        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-sunken">
+        <Sparkles className="size-5 shrink-0 text-primary" aria-hidden />
+        <span className="font-semibold">Gesture assistant</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-muted" data-testid="guide-suggestion">
+          {suggestion ? <>Next: <strong className="text-text">{suggestion.name}</strong></> : now ? <strong className="text-text">{now}</strong> : "Show a gesture to the camera"}
+        </span>
+        <ChevronDown className={`size-5 shrink-0 text-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      <div id="assistant-body" className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+        <div className="min-h-0 overflow-hidden" inert={!open}>
+          <div className="grid gap-3 border-t border-line p-3">
+            {now && <p className="text-sm" data-testid="guide-now"><span className="text-muted">Objective: </span><strong>{now}</strong></p>}
+            {off && (
+              <p role="status" className="rounded-md border border-warning px-2 py-1.5 text-xs" data-testid="guide-off">
+                Package Delivery gestures are off.{" "}
+                <button type="button" className="font-semibold underline" onClick={() => void backend.interaction({ mode: "mission" }).then((i) => interactionStore.set(i), () => undefined)}>Turn them on</button>
+              </p>
+            )}
+            <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-5">
+              {DELIVERY_ACTIONS.map((action) => {
+                const can = availability(action, robot);
+                const highlight = next === action.id;
+                const stop = action.id === "stop";
+                const active = seen !== null && action.gestures.includes(seen);
+                return (
+                  <li key={action.id} data-testid={`guide-${action.id}`} data-available={can.ok} data-highlight={highlight || undefined} data-active={active || undefined}
+                    className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 transition-[border-color,background-color,box-shadow] duration-200 ${
+                      active ? "border-primary bg-tint shadow-[0_0_0_2px_var(--color-primary)]" : stop ? "border-error" : highlight ? "border-primary bg-tint" : "border-line"} ${can.ok || active ? "" : "opacity-65"}`}>
+                    <span className="flex shrink-0 items-end -space-x-1.5 rounded-md bg-sunken px-1.5 pt-1">
+                      {action.gestures.map((label, i) => (
+                        <HandIllustration key={label} label={label} title={`${findGesture(label)?.name ?? label} hand`} className={i === 0 ? "h-12 w-10" : "h-9 w-8"} />
+                      ))}
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <strong className="block truncate text-[13px]">{action.name}</strong>
+                      <span className="block text-[11px] text-muted" title={action.how}>{SHORT[action.id] ?? action.how}</span>
+                      <span className={`mt-0.5 line-clamp-2 block text-[11px] font-medium ${can.ok ? "text-success" : "text-muted"}`} data-testid={`guide-${action.id}-when`}>
+                        {can.ok ? (highlight ? `Do it now: ${can.reason}` : can.reason) : `Not now: ${can.reason}`}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 /* The delivery mission around the stage: a flash for every accepted or rejected action, the objective with its
    five steps, the timer and counters, and the summary when the package is delivered. The backend owns all of
    this; the components only read it. */
-import { Check, CircleAlert, PackageCheck, RefreshCcw } from "lucide-react";
+import { Check, CircleAlert, Navigation, PackageCheck, PackageOpen, RefreshCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStore } from "../../lib/stores/createStore";
 import { robotStore } from "../../lib/stores/stores";
@@ -57,7 +57,7 @@ export function MissionBanner() {
   const Icon = shown.ok ? Check : CircleAlert;
   return (
     <div role="status" data-testid="mission-feedback" data-ok={shown.ok} key={shown.seq}
-      className={`pointer-events-none absolute left-1/2 top-3 z-10 flex max-w-[88%] -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-lg backdrop-blur ${tone}`}>
+      className={`pointer-events-none absolute left-1/2 top-24 z-10 flex max-w-[88%] -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-lg backdrop-blur ${tone}`}>
       <Icon className="size-4 shrink-0" aria-hidden />{shown.message}
     </div>
   );
@@ -83,36 +83,51 @@ export function MissionSummary() {
   );
 }
 
-/* Objective, progress, timer and counters in one thin strip. */
-export function MissionStrip() {
+/* The mission in three steps: pick up, navigate, deliver. The backend's five states fold into these. */
+const PHASES = [
+  { label: "Pickup", icon: PackageOpen, states: ["ready", "navigate_to_pickup"] },
+  { label: "Navigate", icon: Navigation, states: ["package_collected", "transporting"] },
+  { label: "Deliver", icon: PackageCheck, states: ["delivery_completed"] },
+] as const;
+
+/* Objective, progress, timer and counters. `hud` floats it over the top of the 3D view. */
+export function MissionStrip({ hud }: { hud?: boolean }) {
   const mission = useStore(robotStore, (r) => r.mission ?? null);
   const elapsed = useElapsed(mission);
+  const frame = hud ? "pointer-events-none absolute inset-0 z-10" : "grid gap-2 border-t border-line px-4 py-3 justify-items-center";
+  const stepsAt = hud ? "absolute left-1/2 top-3 -translate-x-1/2" : "";
+  const lineAt = hud ? "absolute left-1/2 bottom-3 w-max max-w-[60%] -translate-x-1/2" : "";
   if (!mission) {
     return (
-      <p className="border-t border-line px-4 py-2 text-sm text-muted" data-testid="mission-strip">
-        The package mission runs on the backend. Connect to start it.
-      </p>
+      <div className={frame} data-testid="mission-strip">
+        <p className={`${stepsAt} rounded-full border border-line bg-surface/85 px-3 py-1 text-xs text-muted backdrop-blur-sm`}>Connect to run the package mission.</p>
+      </div>
     );
   }
-  const at = STEPS.findIndex((step) => step.state === mission.state);
+  const at = Math.max(0, PHASES.findIndex((phase) => (phase.states as readonly string[]).includes(mission.state)));
+  const done = mission.state === "delivery_completed";
   return (
-    <div className="grid gap-2 border-t border-line px-4 py-3" data-testid="mission-strip" data-state={mission.state}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="text-sm"><span className="text-muted">Objective: </span><strong data-testid="mission-objective">{mission.objective}</strong></p>
-        <p className="flex gap-4 text-sm tabular-nums text-muted">
-          <span>Time <strong className="text-text" data-testid="mission-time">{formatTime(elapsed)}</strong></span>
-          <span>Commands <strong className="text-text" data-testid="mission-commands">{mission.commands}</strong></span>
-          <span>Blocked <strong className="text-text" data-testid="mission-blocked">{mission.blocked}</strong></span>
-        </p>
-      </div>
-      <ol className="grid grid-cols-5 gap-1" aria-label="Mission progress">
-        {STEPS.map((step, i) => (
-          <li key={step.state} aria-current={i === at ? "step" : undefined}
-            className={`rounded px-1.5 py-1 text-center text-[11px] font-semibold leading-tight ${i < at ? "bg-tint text-text" : i === at ? "bg-primary text-on-primary" : "bg-sunken text-muted"}`}>
-            {step.label}
-          </li>
-        ))}
+    <div className={frame} data-testid="mission-strip" data-state={mission.state}>
+      <ol aria-label="Mission progress" className={`${stepsAt} pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-surface/90 p-1 shadow-1 backdrop-blur-sm`}>
+        {PHASES.map((phase, i) => {
+          const complete = done || i < at, current = !done && i === at;
+          const Icon = complete ? Check : phase.icon;
+          return (
+            <li key={phase.label} aria-current={current ? "step" : undefined} data-step={complete ? "done" : current ? "current" : "todo"}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-300 ${complete ? "bg-success text-on-primary" : current ? "bg-primary text-on-primary" : "text-muted"}`}>
+              <Icon className="size-3.5" aria-hidden />{phase.label}
+            </li>
+          );
+        })}
       </ol>
+      <p className={`${lineAt} flex max-w-full flex-wrap items-center justify-center gap-x-3 rounded-full border border-line bg-surface/90 px-3 py-1 text-xs backdrop-blur-sm`}>
+        <span className="sr-only">Objective: </span><strong data-testid="mission-objective" className="truncate">{mission.objective}</strong>
+        <span className="tabular-nums text-muted">
+          <strong className="font-semibold text-text" data-testid="mission-time">{formatTime(elapsed)}</strong>
+          <span aria-hidden> · </span><strong className="font-semibold text-text" data-testid="mission-commands">{mission.commands}</strong> commands
+          <span aria-hidden> · </span><strong className="font-semibold text-text" data-testid="mission-blocked">{mission.blocked}</strong> blocked
+        </span>
+      </p>
     </div>
   );
 }

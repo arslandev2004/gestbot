@@ -21,12 +21,13 @@ function CompactFeedback() {
   const last = useStore(robotStore, (r) => r.last_action);
   const label = useStore(predictionStore, (p) => p.find((x) => x.label !== null)?.label ?? null);
   const speed = useStore(robotStore, (r) => r.speed);
-  const [recent, setRecent] = useState<typeof last>(null);
+  const [cleared, setCleared] = useState<string | null>(null);
   useEffect(() => { // an action's result stays on screen for a few seconds, then clears
-    setRecent(last);
-    const timer = window.setTimeout(() => setRecent(null), 4000);
+    if (!last) return undefined;
+    const timer = window.setTimeout(() => setCleared(last.at), 4000);
     return () => window.clearTimeout(timer);
   }, [last]);
+  const recent = last && cleared !== last.at ? last : null;
   return (
     <div role="status" aria-live="polite" data-testid="immersive-feedback"
       className="pointer-events-auto grid max-w-[min(26rem,60vw)] gap-0.5 rounded-lg border border-line bg-surface/85 px-3 py-2 text-sm shadow-1 backdrop-blur-sm">

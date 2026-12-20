@@ -15,8 +15,8 @@ const IDLE_MS = 200; // breathing and blinking: five redraws a second is enough,
 
 /* The camera pipeline and this view share one laptop. The humanoid is therefore drawn only when something changed
    (a movement playing, a new pose, a resize) and a little less often while a movement is being captured. */
-export default function ImitationView({ request, mirror, frozen, calm = false, ambient = true, onFailure }:
-  { request: Request; mirror: boolean; frozen: boolean; calm?: boolean; ambient?: boolean; onFailure: () => void }) {
+export default function ImitationView({ request, mirror, frozen, calm = false, ambient = true, tall = false, onFailure }:
+  { request: Request; mirror: boolean; frozen: boolean; calm?: boolean; ambient?: boolean; tall?: boolean; onFailure: () => void }) {
   const immersive = useStore(immersiveStore);
   const ambientRef = useRef(ambient); // breathing and blinking, off while the camera needs the processor
   useEffect(() => { ambientRef.current = ambient; }, [ambient]);
@@ -153,7 +153,7 @@ export default function ImitationView({ request, mirror, frozen, calm = false, a
   return (
     <div ref={holder} role="img" aria-label={`3D humanoid showing ${request.animation ? request.id : "the rest pose"}`}
       data-testid="imitation-view" data-gesture={request.animation ? request.id : "rest"}
-      className={immersive ? "size-full" : "h-[clamp(18rem,calc(100vh-24rem),42rem)] w-full max-sm:h-80"}
+      className={immersive ? "size-full" : (tall ? "h-[clamp(22rem,calc(100vh-13rem),50rem)] w-full max-sm:h-96" : "h-[clamp(18rem,calc(100vh-24rem),42rem)] w-full max-sm:h-80")}
       style={{ background: "radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--color-stage) 55%, white), var(--color-stage) 75%)" }} />
   );
 }

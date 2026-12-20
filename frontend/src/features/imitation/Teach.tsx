@@ -1,17 +1,21 @@
 /* Teach & Replay: records the gestures Gestro accepted (identifiers, order, duration) and replays them on the humanoid.
    This is a sequence recorder. It does not train or change any model, and it stores no camera footage. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Circle, FolderOpen, Move, Play, Square, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useBlocker } from "react-router";
 import { Button } from "../../components/ui/Button";
-import { Panel } from "../../components/ui/Panel";
+import { HandIllustration } from "../../components/hand/HandIllustration";
+import { cx } from "../../lib/format";
 import type { LiveImitation } from "./live";
 import { listSaved, parse, plan, Recorder, remove, save, type Cue, type Recording, type Step } from "./sequence";
 import { findEntry } from "./registry";
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-export function Teach({ controller, running, latched, onCue }:
-  { controller: LiveImitation; running: boolean; latched: boolean; onCue: (id: string | null | "live") => void }) {
+export function Teach({ controller, running, latched, onCue, lead, floating }:
+  { controller: LiveImitation; running: boolean; latched: boolean; onCue: (id: string | null | "live") => void;
+    /* The page's own controls (camera, mode, mirror…), shown at the left of the toolbar. `floating` lays the whole thing over the stage. */
+    lead?: ReactNode; floating?: boolean }) {
   const recorder = useRef(new Recorder());
   const [recording, setRecording] = useState(false);
   const [steps, setSteps] = useState<readonly Step[]>([]);
@@ -89,10 +93,21 @@ export function Teach({ controller, running, latched, onCue }:
   const clear = () => { if (!confirmLoss()) return; setUnsaved(false); stopReplay(); recorder.current.stop(performance.now()); setRecording(false); setCurrent(null); setSteps([]); setNote(""); };
 
   const shown = current?.steps ?? steps;
+  const removeStep = (index: number) => {
+    if (!current || recording) return;
+    const next = current.steps.filter((_, i) => i !== index);
+    setCurrent({ ...current, steps: next });
+    setSteps(next);
+    setUnsaved(true);
+  };
+  const openSaved = (r: Recording) => { if (!confirmLoss()) return; setUnsaved(false); setCurrent(r); setSteps(r.steps); setName(r.name); };
+  const btn = "min-h-10 px-3 text-sm";
+  const status = recording ? (running ? `Recording… ${shown.length} gesture${shown.length === 1 ? "" : "s"}` : "The camera stopped. Stop to keep what was captured.")
+    : !running && !current ? "Start the camera to record." : note;
   return (
-    <div className="grid gap-4">
+    <div className={cx("grid gap-2", floating && "pointer-events-none absolute inset-x-0 bottom-0 z-10 p-3")}>
       {blocker.state === "blocked" && (
-        <div role="alertdialog" aria-labelledby="leave-title" className="rounded-lg border border-warning bg-surface p-4" data-testid="leave-guard">
+        <div role="alertdialog" aria-labelledby="leave-title" className="pointer-events-auto rounded-lg border border-warning bg-surface p-4" data-testid="leave-guard">
           <h2 id="leave-title" className="font-semibold">Leave without saving?</h2>
           <p className="mt-1 text-sm text-muted">{recording ? "A recording is in progress." : "This sequence is not saved."} Leaving discards it.</p>
           <div className="mt-3 flex gap-2">
@@ -101,63 +116,75 @@ export function Teach({ controller, running, latched, onCue }:
           </div>
         </div>
       )}
-      <Panel title="Teach & Replay">
-        <p className="mb-3 text-sm text-muted">Stores recognised gesture events only: no footage, no new model weights.</p>
-        <div className="flex flex-wrap gap-2">
-          {!recording ? <Button variant="primary" disabled={!running || latched} onClick={start} data-testid="rec-start">Start recording</Button>
-            : <Button variant="primary" onClick={stop} data-testid="rec-stop">Stop recording</Button>}
-          <Button disabled={!current || recording || playing !== null || latched} onClick={() => current && replay(current)} data-testid="rec-replay">Replay</Button>
-          {playing !== null && <Button onClick={stopReplay}>Stop replay</Button>}
-          <Button disabled={!current && !recording && shown.length === 0} onClick={clear} data-testid="rec-clear">Clear</Button>
-        </div>
-        {!running && <p className="mt-2 text-sm text-warning" role="status">Start the camera to record. Saved sequences can still be replayed.</p>}
-        {recording && <p className="mt-2 text-sm" role="status">Recording… {shown.length} gesture{shown.length === 1 ? "" : "s"} so far.</p>}
-        {recording && !running && <p className="mt-2 text-sm text-warning" role="status">The camera stopped. Stop the recording to keep what was captured.</p>}
-        {note && <p className="mt-2 text-sm" role="status" data-testid="rec-note">{note}</p>}
-      </Panel>
 
-      <Panel title={`Timeline${current ? `: ${current.name}` : ""}`}>
-        {shown.length === 0 ? <p className="text-sm text-muted">No gestures yet.</p> : (
-          <ol className="grid gap-2" data-testid="timeline">
-            {shown.map((s, i) => {
-              const animated = !!findEntry(s.id)?.animation;
-              return (
-                <li key={`${s.at_ms}-${s.id}`} className="flex flex-wrap items-center gap-3 rounded-md border border-line px-3 py-2 text-sm">
-                  <span className="w-7 text-muted tabular-nums">{i + 1}</span>
-                  <strong className="min-w-0 flex-1">{s.name}</strong>
-                  <span className="text-muted">{s.category === "static" ? "pose" : "movement"} · at {seconds(s.at_ms)} · lasted {seconds(s.duration_ms)}</span>
-                  {!animated && <span className="rounded bg-sunken px-1.5 text-xs text-muted">no animation</span>}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {current && !recording && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <input aria-label="Sequence name" value={name} onChange={(e) => setName(e.target.value)} className="min-h-11 rounded-md border border-line bg-bg px-3" />
-            <Button onClick={keep}>Save</Button>
-            <Button onClick={() => exportFile(current)}>Export file</Button>
-          </div>
-        )}
-        <label className="mt-3 block text-sm">Load a sequence file{" "}
-          <input type="file" accept="application/json" onChange={(e) => void importFile(e.target.files?.[0])} />
-        </label>
-      </Panel>
-
-      {saved.length > 0 && (
-        <Panel title={`Saved on this computer (${saved.length})`}>
-          <ul className="grid gap-2">
-            {saved.map((r) => (
-              <li key={r.created} className="flex flex-wrap items-center gap-2 text-sm">
-                <strong className="min-w-0 flex-1">{r.name}</strong>
-                <span className="text-muted">{r.steps.length} gestures</span>
-                <Button onClick={() => { if (!confirmLoss()) return; setUnsaved(false); setCurrent(r); setSteps(r.steps); setName(r.name); }}>Open</Button>
-                <Button onClick={() => setSaved(remove(r.created))}>Delete</Button>
+      {/* The sequence, as cards you can play one by one or remove. */}
+      {shown.length > 0 && (
+        <ol data-testid="timeline" aria-label={current ? `Sequence: ${current.name}` : "Recorded gestures"}
+          className="pointer-events-auto rise-in mx-auto flex max-w-full gap-2 overflow-x-auto rounded-2xl border border-line bg-surface/90 p-2 shadow-2 backdrop-blur-sm">
+          {shown.map((step, i) => {
+            const animated = !!findEntry(step.id)?.animation;
+            return (
+              <li key={`${step.at_ms}-${step.id}`} data-playing={playing === i || undefined}
+                className={cx("group relative grid w-24 shrink-0 justify-items-center gap-0.5 rounded-xl border bg-sunken px-1.5 pt-2 pb-1.5 text-center transition-colors duration-200",
+                  playing === i ? "border-primary bg-tint shadow-[0_0_0_2px_var(--color-primary)]" : "border-line")}
+                title={`At ${seconds(step.at_ms)}, lasted ${seconds(step.duration_ms)}${animated ? "" : ". No humanoid animation"}`}>
+                <button type="button" aria-label={`Play ${step.name}`} disabled={latched || playing !== null} onClick={() => onCue(step.id)}
+                  className="grid h-12 w-full place-items-center rounded-md hover:bg-surface disabled:cursor-not-allowed">
+                  {step.category === "static" ? <HandIllustration label={step.id} title="" className="h-11 w-10" /> : <Move className="size-7 text-primary" aria-hidden />}
+                </button>
+                <span className="w-full truncate text-[11px] font-semibold"><span className="text-muted tabular-nums">{i + 1}. </span>{step.name}</span>
+                <span className="text-[10px] text-muted tabular-nums">{seconds(step.duration_ms)}{animated ? "" : " · no animation"}</span>
+                <button type="button" aria-label={`Remove ${step.name}`} disabled={recording || !current} onClick={() => removeStep(i)}
+                  className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-line bg-surface text-muted opacity-0 transition-opacity hover:text-error focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden">
+                  <X className="size-3" aria-hidden />
+                </button>
               </li>
-            ))}
-          </ul>
-        </Panel>
+            );
+          })}
+        </ol>
       )}
+
+      <div role="toolbar" aria-label="Teach and replay" className="pointer-events-auto mx-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface/90 p-1.5 shadow-2 backdrop-blur-sm">
+        {lead}
+        {lead && <span aria-hidden className="mx-0.5 h-6 w-px bg-line" />}
+        {!recording
+          ? <Button variant="primary" className={btn} disabled={!running || latched} onClick={start} data-testid="rec-start"><Circle className="fill-current" aria-hidden /> Record</Button>
+          : <Button variant="danger" className={btn} onClick={stop} data-testid="rec-stop"><Square className="fill-current" aria-hidden /> Stop</Button>}
+        {playing !== null
+          ? <Button className={btn} onClick={stopReplay}><Square aria-hidden /> Stop replay</Button>
+          : <Button className={btn} disabled={!current || recording || latched} onClick={() => current && replay(current)} data-testid="rec-replay"><Play aria-hidden /> Replay</Button>}
+        <Button className={btn} disabled={!current && !recording && shown.length === 0} onClick={clear} data-testid="rec-clear"><Trash2 aria-hidden /> Clear</Button>
+        <details className="relative">
+          <summary className="grid min-h-10 cursor-pointer list-none place-items-center rounded-md border border-edge bg-surface px-3 text-sm font-medium hover:bg-sunken [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2"><FolderOpen className="size-5" aria-hidden /> Save{saved.length ? ` · ${saved.length}` : ""}</span>
+          </summary>
+          <div className="absolute right-0 bottom-full z-20 mb-2 grid w-72 max-w-[85vw] gap-3 rounded-xl border border-line bg-surface p-3 text-sm shadow-2">
+            {current && !recording ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <input aria-label="Sequence name" value={name} onChange={(e) => setName(e.target.value)} className="min-h-10 min-w-0 flex-1 rounded-md border border-line bg-bg px-3" />
+                <Button className={btn} onClick={keep}>Save</Button>
+                <Button className={btn} onClick={() => exportFile(current)}>Export</Button>
+              </div>
+            ) : <p className="text-muted">Record or open a sequence to save it.</p>}
+            <label className="block text-xs text-muted">Load a sequence file
+              <input type="file" accept="application/json" className="mt-1 block w-full text-sm" onChange={(e) => void importFile(e.target.files?.[0])} />
+            </label>
+            {saved.length > 0 && (
+              <ul className="grid max-h-40 gap-1 overflow-y-auto">
+                {saved.map((r) => (
+                  <li key={r.created} className="flex items-center gap-2">
+                    <strong className="min-w-0 flex-1 truncate">{r.name}</strong>
+                    <span className="text-xs text-muted">{r.steps.length}</span>
+                    <Button className="min-h-8 px-2 text-xs" onClick={() => openSaved(r)}>Open</Button>
+                    <Button className="min-h-8 px-2 text-xs" aria-label={`Delete ${r.name}`} onClick={() => setSaved(remove(r.created))}>Delete</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      </div>
+      <p role="status" data-testid="rec-note" className={cx("pointer-events-none mx-auto max-w-full truncate rounded-full bg-surface/80 px-3 py-0.5 text-xs backdrop-blur-sm", !status && "invisible")}>{status || "\u00a0"}</p>
     </div>
   );
 }

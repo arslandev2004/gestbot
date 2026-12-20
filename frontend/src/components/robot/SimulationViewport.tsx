@@ -17,26 +17,25 @@ export function SimulationViewport() {
   const immersive = useStore(immersiveStore);
   if (!three) return <DeliveryStage className={immersive ? "h-full bg-stage" : "bg-stage"} />;
   return (
-    <div className={immersive ? "h-full" : undefined}>
+    <div className={immersive ? "relative h-full" : "relative"}>
       <Suspense fallback={<p className="grid h-72 place-items-center text-muted">Building the neighborhood…</p>}>
         <Neighborhood3D onFailure={fail} />
       </Suspense>
-      {!immersive && <><MissionStrip /><RobotLine /><ReleaseNotice /></>}
+      <MissionStrip hud />
+      {!immersive && <RobotLine />}
+      {!immersive && <ReleaseNotice />}
     </div>
   );
 }
 
 function RobotLine() {
   const { words } = useRobotPose();
-  const { position, heading, speed, muted } = useStore(robotStore);
+  const { position, heading, muted } = useStore(robotStore);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-      <p>State: <strong data-testid="robot-state">{words}</strong></p>
-      <p className="flex flex-wrap items-center gap-3 text-muted tabular-nums">
-        <span>Facing {heading}</span><span>Speed {speed} of 3</span>
-        <span data-testid="robot-cell">Cell {position.x}, {position.y}</span>
-        {muted && <span className="font-semibold text-warning">Muted</span>}
-      </p>
-    </div>
+    <p className="pointer-events-none absolute right-3 bottom-3 flex flex-wrap items-center gap-2 rounded-full border border-line bg-surface/85 px-3 py-1 text-xs tabular-nums backdrop-blur-sm max-sm:hidden">
+      <strong data-testid="robot-state">{words}</strong>
+      <span className="text-muted">Facing {heading} · <span data-testid="robot-cell">Cell {position.x}, {position.y}</span></span>
+      {muted && <span className="font-semibold text-warning">Muted</span>}
+    </p>
   );
 }

@@ -10,7 +10,6 @@ import { robotStore } from "../../../lib/stores/stores";
 import { preferenceStore } from "../../../lib/stores/ui";
 import { Button } from "../../ui/Button";
 import { MissionBanner, MissionSummary } from "../MissionOverlay";
-import { StopButton } from "../StopControls";
 import { useRobotPose } from "../useRobotPose";
 import { applyEnvironment } from "./environment";
 import { buildHumanoid } from "./humanoid";
@@ -184,14 +183,13 @@ export default function Neighborhood3D({ onFailure }: { onFailure: () => void })
       </div>
       <div ref={holder} role="img" data-testid="viewport-3d"
         aria-label={`3D neighborhood. Robot at column ${position.x}, row ${position.y}, facing ${heading}. ${words}.`}
-        className={immersive ? "absolute inset-0 size-full" : "h-[min(68vh,40rem)] min-h-64 w-full max-sm:h-72"} />
+        className={immersive ? "absolute inset-0 size-full" : "h-[clamp(20rem,calc(100vh-22rem),42rem)] w-full max-sm:h-80"} />
       <div className={cx("absolute left-3 flex gap-1.5 whitespace-nowrap text-sm max-sm:left-1", immersive ? "top-16 max-sm:top-14" : "bottom-3 max-sm:bottom-1")} role="group" aria-label="Camera view">
         <Button aria-pressed={!follow} onClick={() => setFollow(false)}>Map</Button>
         <Button aria-pressed={follow} onClick={() => setFollow(true)}>Follow</Button>
         <Button className="min-w-11 px-0" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.7, z / 1.2))}>−</Button>
         <Button className="min-w-11 px-0" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.8, z * 1.2))}>+</Button>
       </div>
-      {!immersive && <div className="absolute bottom-3 right-3 max-md:hidden"><StopButton /></div>}{/* phones have it in the bottom bar; immersive mode has its own */}
     </div>
   );
 }

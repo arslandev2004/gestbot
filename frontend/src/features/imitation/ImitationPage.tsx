@@ -1,9 +1,12 @@
 /* Humanoid Studio: the Gestro demonstration. One camera session, one humanoid, three activities:
    Live Imitation (the humanoid copies what the trained models recognise), Gesture Academy (learn and practise) and
    Teach & Replay (record accepted gestures and replay them). Nothing here moves the delivery robot. */
+import { Hand, Mic, MicOff } from "lucide-react";
 import { lazy, type ReactNode, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ImmersiveStage } from "../../components/immersive/ImmersiveStage";
+import { immersiveStore } from "../../components/immersive/store";
+import { HandIllustration } from "../../components/hand/HandIllustration";
 import { ReleaseNotice } from "../../components/robot/StopControls";
 import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
@@ -55,12 +58,12 @@ function useObserveOnly(live: boolean) {
   }, [live]);
 }
 
-function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+function ModeSwitch({ mode, onChange, compact }: { mode: Mode; onChange: (mode: Mode) => void; compact?: boolean }) {
   return (
-    <div role="radiogroup" aria-label="What the humanoid copies" className="inline-flex rounded-lg border border-line bg-surface p-1">
+    <div role="radiogroup" aria-label="What the humanoid copies" className={`inline-flex rounded-lg border border-line ${compact ? "bg-sunken p-0.5" : "bg-surface p-1"}`}>
       {MODES.map((m) => (
         <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} title={m.hint} data-testid={`mode-${m.id}`} onClick={() => onChange(m.id)}
-          className={`min-h-9 rounded-md px-3 text-sm font-semibold transition-colors ${mode === m.id ? "bg-primary text-on-primary" : "text-muted hover:text-text"}`}>{m.label}</button>
+          className={`${compact ? "min-h-9" : "min-h-9"} rounded-md px-3 text-sm font-semibold transition-colors ${mode === m.id ? "bg-primary text-on-primary" : "text-muted hover:text-text"}`}>{m.label}</button>
       ))}
     </div>
   );
@@ -145,6 +148,102 @@ export function ImitationWorkspace({ fixed, header }: { fixed?: Activity; header
   ];
   const badge = latched ? <StatusBadge tone="error">Stopped</StatusBadge> : override ? <StatusBadge tone="warning">Demonstration</StatusBadge>
     : <StatusBadge tone={running ? TONE[view.status] : "off"}>{running ? WORDS[view.status] : "Not started"}</StatusBadge>;
+
+  const immersive = useStore(immersiveStore);
+  const alerts = (
+    <>
+      {running === false && session?.state === "error" && (
+        <p role="alert" className="rounded-md border border-error p-3 text-sm">The camera stopped unexpectedly. Check that it is connected and not used by another program, then press Start camera.</p>
+      )}
+      {modelDown && <p role="status" className="rounded-md border border-warning p-3 text-sm">The movement model is unavailable, so only static poses are recognised.</p>}
+    </>
+  );
+
+  /* ASL Recognition: the camera and the recognised word come first; no humanoid is drawn here. */
+  if (fixed === "asl") {
+    return (
+      <div className="grid gap-3">
+        {!live && <ConnectPanel />}
+        {alerts}
+        <AslTest running={running} />
+        <Diagnostics />
+      </div>
+    );
+  }
+
+  /* Robot Teaching (Live Imitation and Teach & Replay): the humanoid is the stage; everything else floats over it. */
+  if (fixed === "live" || fixed === "teach") {
+    const entryName = entry?.name ?? (running ? WORDS[view.status] : "Camera off");
+    const controls = (
+      <>
+        {live && <CameraButtons className="min-h-10 px-3 text-sm" />}
+        <ModeSwitch mode={mode} onChange={setMode} compact />
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm"><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} /> Mirror</label>
+        {override && <Button variant="primary" className="min-h-10 px-3 text-sm" onClick={toLive}>Back to live</Button>}
+        <Button className="min-h-10 px-3 text-sm" disabled={latched} onClick={toLive}>Reset pose</Button>
+        {canSpeak() && (
+          <button type="button" aria-pressed={speaking} data-testid="speak-toggle" aria-label={speaking ? "Voice on" : "Voice off"} title="The humanoid says each gesture it recognises"
+            onClick={() => { if (speaking) silence(); speakStore.set(!speaking); }}
+            className="grid size-10 place-items-center rounded-md border border-line text-muted aria-pressed:border-primary aria-pressed:bg-tint aria-pressed:text-primary">
+            {speaking ? <Mic className="size-5" aria-hidden /> : <MicOff className="size-5" aria-hidden />}</button>
+        )}
+      </>
+    );
+    return (
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">{header}{badge}</div>
+        {!live && <ConnectPanel />}
+        {alerts}
+        <div id="activity-panel" role="tabpanel" aria-labelledby={`mode-${fixed}`} className="overflow-hidden rounded-xl border border-line bg-surface shadow-1">
+          <ImmersiveStage label="humanoid" camera={<ImmersiveCamera />}>
+            <div className={immersive ? "relative h-full" : "relative"}>
+              {failed ? <p className="p-6 text-muted">This browser cannot draw the 3D humanoid (WebGL2 is needed).</p> : (
+                <Suspense fallback={<p className="grid h-96 place-items-center text-muted">Building the humanoid…</p>}>
+                  <ImitationView request={request} mirror={mirror} frozen={latched} calm={collecting} ambient={!running} tall onFailure={fail} />
+                </Suspense>
+              )}
+              {!immersive && (
+                <>
+                  <div data-testid="imitation-hud" className="pointer-events-none absolute top-3 left-3 z-10 flex h-14 w-64 max-w-[55%] items-center gap-3 rounded-xl border border-line bg-surface/85 px-3 backdrop-blur-sm">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-sunken">
+                      {entry?.source === "static" ? <HandIllustration label={entry.id} title="" className="h-9 w-8" /> : <Hand className="size-5 text-muted" aria-hidden />}
+                    </span>
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <strong className="block truncate text-sm">{entryName}</strong>
+                      <span className="block truncate text-xs text-muted" role="status" data-testid="imitation-hint">{override ? "Demonstration" : view.detail}</span>
+                    </span>
+                    {confidence != null && <span className="text-xs text-muted tabular-nums">{Math.round(confidence * 100)}%</span>}
+                  </div>
+                  <div className="absolute top-14 right-3 z-10 w-52 overflow-hidden rounded-xl border border-line bg-well shadow-2 max-sm:hidden"><ImmersiveCamera /></div>
+                </>
+              )}
+              {fixed === "teach"
+                ? <Teach controller={controller} running={running} latched={latched} onCue={cue} lead={controls} floating />
+                : (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-3">
+                    <div role="toolbar" aria-label="Live imitation" className="pointer-events-auto rise-in mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface/90 p-1.5 shadow-2 backdrop-blur-sm">{controls}</div>
+                  </div>
+                )}
+            </div>
+          </ImmersiveStage>
+          <ReleaseNotice />
+        </div>
+        <details className="rounded-xl border border-line bg-surface">
+          <summary className="cursor-pointer px-4 py-2.5 font-semibold">Recognition details</summary>
+          <div className="grid gap-4 border-t border-line p-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="imitation-status">
+              {facts.map(([key, term, value]) => (
+                <div key={key}><dt className="text-muted">{term}</dt><dd className="font-semibold" data-testid={`fact-${key}`}>{value}</dd></div>
+              ))}
+            </dl>
+            {pointing && <p className="text-sm" data-testid="pointing">Geometric rule (not a model): pointing {pointing}. Not copied.</p>}
+            <Recent controller={controller} />
+          </div>
+        </details>
+        <Diagnostics />
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4">

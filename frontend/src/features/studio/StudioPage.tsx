@@ -3,13 +3,10 @@ import { PredictionHistory } from "../../components/history/PredictionHistory";
 import { CommandHistory } from "../../components/history/CommandHistory";
 import { DeliveryControls } from "../../components/robot/DeliveryControls";
 import { SimulationViewport } from "../../components/robot/SimulationViewport";
-import { StopButton } from "../../components/robot/StopControls";
-import { useRobotPose } from "../../components/robot/useRobotPose";
 import { renderStats } from "../../components/robot/three/renderStats";
 import { Panel } from "../../components/ui/Panel";
-import { StatusBadge } from "../../components/ui/StatusBadge";
 import { useStore } from "../../lib/stores/createStore";
-import { isLive, linkStore, predictionHistoryStore, robotStore } from "../../lib/stores/stores";
+import { isLive, linkStore, predictionHistoryStore } from "../../lib/stores/stores";
 import { CameraPanel } from "./CameraPanel";
 import { ImmersiveCamera } from "./ImmersiveCamera";
 import { ConnectPanel, LiveCameraPanel, LivePerformance } from "./Live";
@@ -30,20 +27,6 @@ function Performance() {
   );
 }
 
-function RobotStatusCard() {
-  const { words } = useRobotPose();
-  const mission = useStore(robotStore, (r) => r.mission ?? null);
-  const carrying = mission?.package === "on_robot";
-  return (
-    <Panel title="Robot" aside={<StatusBadge tone={words.startsWith("Stopped") ? "error" : "info"}>{words}</StatusBadge>}>
-      <p className="mb-3 text-sm">Package: <strong data-testid="package-status">
-        {!mission ? "Mission needs the backend" : carrying ? "Carrying" : mission.package === "delivered" ? "Delivered" : "Waiting at pickup"}
-      </strong></p>
-      <StopButton className="w-full" />
-    </Panel>
-  );
-}
-
 function RenderMeasure() {
   const stats = useStore(renderStats);
   return (
@@ -58,27 +41,24 @@ export function Component() {
   useDeliveryGestures();
   return (
     <>
-      {live ? (
-        <p className="border-l-3 border-info py-1 pl-3 text-sm">
-          <strong>Live.</strong> Joint walks while you hold a gesture and stops when you take your hand away. An open hand is the emergency stop.
-        </p>
-      ) : (
+      {!live && (
         <>
-          <p className="border-l-3 border-info py-1 pl-3 text-sm">
-            <strong>Simulation.</strong> Until the camera is connected, every gesture and score here is chosen by you.
-          </p>
+          <p className="border-l-3 border-info py-1 pl-3 text-sm"><strong>Simulation.</strong> Until the camera is connected, every gesture here is chosen by you.</p>
           <ConnectPanel />
         </>
       )}
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <Panel title="Neighborhood delivery" aside={<StatusBadge tone="info">{live ? "Virtual" : "Simulated"}</StatusBadge>} flush>
-          <ImmersiveStage label="neighborhood" camera={<ImmersiveCamera />}
-            dock={<div className="rounded-xl border border-line bg-surface/90 backdrop-blur-sm"><DeliveryControls /></div>}>
-            <SimulationViewport />
-          </ImmersiveStage>
-          <DeliveryControls />
-        </Panel>
-        <div className="grid min-w-0 gap-4 md:max-lg:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="grid min-w-0 gap-4">
+          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-1">
+            <ImmersiveStage label="neighborhood" camera={<ImmersiveCamera />}
+              dock={<div className="rounded-xl border border-line bg-surface/90 backdrop-blur-sm"><DeliveryControls /></div>}>
+              <SimulationViewport />
+            </ImmersiveStage>
+            <DeliveryControls />
+          </div>
+          <DeliveryGuide />
+        </div>
+        <div className="grid min-w-0 gap-4 md:max-xl:grid-cols-2">
           {live ? <LiveCameraPanel compact /> : <CameraPanel />}
           <Panel title="Your gesture">
             <div className="grid gap-3">
@@ -87,8 +67,6 @@ export function Component() {
             </div>
           </Panel>
           <Panel title="Destination"><DestinationPicker /></Panel>
-          <RobotStatusCard />
-          <Panel title="Gesture guide"><DeliveryGuide /></Panel>
         </div>
       </div>
       {!live && <SimulatorPanel />}
