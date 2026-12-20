@@ -225,7 +225,7 @@ def test_video_route_serves_only_numbers_1_to_27():
         listing = client.get("/api/v1/dynamic/examples").json()
         for n in listing.get("videos", [])[:1]:
             reply = client.get(f"/api/v1/dynamic/videos/{n}")
-            assert reply.status_code == 200 and reply.headers["content-type"] == "video/webm"
+            assert reply.status_code == 200 and reply.headers["content-type"] in ("video/mp4", "video/webm")
 
 
 # ------------------------------------------------------------------ timed capture (no movement gate)

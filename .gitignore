@@ -81,3 +81,20 @@ node_modules/
 /artifacts/results/dynamic_experiment/run_reduced6/models/*
 !/artifacts/results/dynamic_experiment/run_reduced6/models/final_A_svm.joblib
 !/artifacts/results/dynamic_experiment/run_reduced6/models/final_A_svm.contract.json
+
+# No images or videos on GitHub: screenshots and demonstration media stay on this computer
+/assets/media/
+/docs/screenshots/
+/docs/design/screenshots/
+*.mp4
+*.webm
+*.avi
+*.mov
+*.mkv
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+# the three card pictures the app itself imports (StudioHub, Overview)
+!/frontend/src/assets/previews/*.png
