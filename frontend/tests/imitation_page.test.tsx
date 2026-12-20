@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Component as ImitationPage } from "../src/features/imitation/ImitationPage";
+import { RecognizeSigns } from "../src/features/imitation/Workspaces";
 import { aslStore, linkStore, predictionStore, systemStore } from "../src/lib/stores/stores";
 import type { Prediction, SystemStatus } from "../src/types/api";
 
@@ -52,5 +53,15 @@ describe("imitation page", () => {
     act(() => aslStore.set(result(1, "yes") as never));
     act(() => aslStore.set(result(2, "water") as never));
     await waitFor(() => expect(screen.getByTestId("asl-tally").textContent).toMatch(/Yes\s*1\s*1\s*0/));
+  });
+  it("the ASL Recognition page shows the humanoid and the side camera together with the ASL Test", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("no backend"))));
+    linkStore.set({ ...linkStore.get(), state: "connected" });
+    systemStore.set({ session: { state: "running" } } as SystemStatus);
+    render(<MemoryRouter><RecognizeSigns /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("asl-test")).toBeTruthy());
+    expect(screen.getByTestId("imitation-status")).toBeTruthy(); // the humanoid and its facts
+    expect(screen.getByTestId("camera-fps")).toBeTruthy(); // the camera panel beside it
+    expect(screen.getByRole("heading", { name: "Humanoid" })).toBeTruthy();
   });
 });

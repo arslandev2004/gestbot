@@ -161,18 +161,6 @@ export function ImitationWorkspace({ fixed, header }: { fixed?: Activity; header
     </>
   );
 
-  /* ASL Recognition: the camera and the recognised word come first; no humanoid is drawn here. */
-  if (fixed === "asl") {
-    return (
-      <div className="grid gap-3">
-        {!live && <ConnectPanel />}
-        {alerts}
-        <AslTest running={running} />
-        <Diagnostics />
-      </div>
-    );
-  }
-
   /* Robot Teaching (Live Imitation and Teach & Replay): the humanoid is the stage; everything else floats over it. */
   if (fixed === "live" || fixed === "teach") {
     const entryName = entry?.name ?? (running ? WORDS[view.status] : "Camera off");
