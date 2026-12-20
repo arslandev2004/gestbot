@@ -172,12 +172,15 @@ class CameraSessionService:
         latest = self._latest
         if latest is None or self._status.state != SessionState.RUNNING:
             return None
-        # The picture is the newest camera frame, not the newest analysed one: analysis runs slower than the camera
-        # and the preview would otherwise lag and stutter with it. The skeleton is the last analysed one.
-        grabber = self._grabber
-        live = grabber.newest() if grabber is not None else None
-        number, frame = (live[0], live[1]) if live is not None and live[0] >= latest[0] else latest[:2]
-        hands = latest[2]
+        # With the skeleton on, the picture is the frame the landmarks were found on, so the skeleton sits exactly on
+        # the hand however fast it moves. (Drawing an older skeleton on a newer camera frame made it trail the hand by
+        # the detection delay.) Without a skeleton there is nothing to trail, so the newest camera frame is shown.
+        number, frame, hands = latest
+        if not self.skeleton:
+            grabber = self._grabber
+            live = grabber.newest() if grabber is not None else None
+            if live is not None and live[0] > number:
+                number, frame = live[0], live[1]
         if number <= after:
             return None
         start = time.perf_counter()
@@ -284,6 +287,7 @@ class CameraSessionService:
                     hands, detect_failures = None, detect_failures + 1
                 if self._stop.is_set():
                     return
+                self._latest = (number, frame, hands or [])  # to the preview now, not after recognition
 
                 recognise_start = time.perf_counter()
                 window["detect"].append((recognise_start - detect_start) * 1000)
