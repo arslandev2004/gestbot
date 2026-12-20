@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SHAPES, handPoints } from "../src/components/hand/handShape";
-import { GESTURES, SAFETY_STOP, THRESHOLD } from "../src/lib/gestures";
+import { ALL_GESTURES, GESTURES, POINTING, SAFETY_STOP, THRESHOLD } from "../src/lib/gestures";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
@@ -19,7 +19,7 @@ describe("contract with the backend and the design", () => {
   it("uses the same gesture mapping and instant stops as the backend", () => {
     const config = JSON.parse(read("../../configs/gesture_commands.json")) as
       { mapping: Record<string, string | null>; instant_stop: string[] };
-    expect(Object.fromEntries(GESTURES.map((g) => [g.label, g.command]))).toEqual(config.mapping);
+    expect(Object.fromEntries(ALL_GESTURES.map((g) => [g.label, g.command]))).toEqual(config.mapping);
     expect([...SAFETY_STOP].sort()).toEqual([...config.instant_stop].sort());
     expect(SAFETY_STOP.has("stop_inverted")).toBe(false);
   });
@@ -29,7 +29,7 @@ describe("contract with the backend and the design", () => {
   });
 
   it("has a 21-point drawing for every label", () => {
-    expect(Object.keys(SHAPES).sort()).toEqual([...model.classes].sort());
+    expect(Object.keys(SHAPES).sort()).toEqual([...model.classes, ...POINTING.map((g) => g.label)].sort());
     for (const label of model.classes) expect(handPoints(label)).toHaveLength(21);
   });
 });

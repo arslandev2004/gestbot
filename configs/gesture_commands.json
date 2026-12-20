@@ -1,27 +1,30 @@
 {
   "mapping": {
     "stop": "stop",
-    "one": "forward",
-    "peace_inverted": "backward",
-    "two_up": "rotate",
-    "two_up_inverted": "rotate_left",
-    "stop_inverted": "home",
-    "fist": "pause",
-    "ok": "resume_pause",
-    "four": "faster",
-    "three": "slower",
-    "call": "attention",
-    "mute": "mute",
-    "three2": "confirm",
-    "palm": "greet",
-    "like": "happy",
-    "dislike": "disappointed",
-    "peace": "celebrate",
-    "rock": "dance",
-    "no_gesture": null
+    "one": null,
+    "peace_inverted": null,
+    "two_up": null,
+    "two_up_inverted": null,
+    "stop_inverted": null,
+    "fist": null,
+    "ok": null,
+    "four": null,
+    "three": null,
+    "call": null,
+    "mute": null,
+    "three2": null,
+    "palm": "stop",
+    "like": "forward",
+    "dislike": "backward",
+    "peace": null,
+    "rock": null,
+    "no_gesture": null,
+    "point_right": "rotate",
+    "point_left": "rotate_left"
   },
   "instant_stop": [
-    "stop"
+    "stop",
+    "palm"
   ],
   "stable_frames": 3,
   "stable_ms": 350,
@@ -36,16 +39,24 @@
   },
   "grid": 2,
   "move_ms": [
-    2400,
-    1600,
-    1000
+    1100,
+    750,
+    500
   ],
   "rotate_ms": [
-    1500,
-    1000,
-    700
+    900,
+    650,
+    500
   ],
   "emotion_ms": 2500,
   "confirm_ms": 1200,
-  "attention_ms": 2500
+  "attention_ms": 2500,
+  "hold_to_repeat": [
+    "forward",
+    "backward",
+    "rotate",
+    "rotate_left"
+  ],
+  "turn_gap_ms": 600,
+  "flicker_ms": 300
 }

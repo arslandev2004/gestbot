@@ -1,5 +1,9 @@
 """Predictions -> robot commands: safety first, then stability and cooldown.
 
+A command in `hold_to_repeat` runs again each time the robot finishes it, for as long
+as the gesture stays in view, and no more once it is gone. A refused one (the edge,
+an obstacle) is not retried until the gesture changes or is released.
+
 A gesture in `instant_stop` stops on one accepted frame. Every other command
 needs the same result on several frames in a row, runs once, and does not repeat
 until it is released. Anything not recognised, not mapped or contradictory does
@@ -23,7 +27,7 @@ from app.api.websocket.manager import EventManager
 from app.core.behaviour import load_behaviour
 from app.schemas.events import EventType
 from app.schemas.prediction import Decision, Prediction, RecognitionState
-from app.services.robot_state_service import NAMES, RobotStateService
+from app.services.robot_state_service import NAMES, WALKS, RobotStateService
 
 
 def gesture_name(label: str) -> str:
@@ -34,6 +38,7 @@ class CommandService:
     def __init__(self, robot: RobotStateService, events: EventManager,
                  clock: Callable[[], float] = time.monotonic):
         self.robot, self.events, self._clock = robot, events, clock
+        self.control = None  # HybridController: mission profile and arbitration (None = standard behaviour)
         self.behaviour = load_behaviour()
         self._was_halted = robot.status().latched
         self._needs_release = False  # set by Resume; reset() deliberately keeps it
@@ -46,11 +51,32 @@ class CommandService:
         self._quiet, self._quiet_since = 0, 0.0  # the release being observed
         self._latched: str | None = None  # ran already; waits for the hand to change
         self._ran_at: dict[str, float] = {}
+        self._seen_at = self._done_at = 0.0  # last frame with the command; last frame the robot was busy
+        self._refused = False
+        self._phase: bool | None = None  # choosing a house, or walking
+        self._shown: str | None = None  # the last recognised gesture
+        self._ignore: str | None = None  # in view when the stage changed: means nothing until it changes
+
+    def _selecting(self) -> bool:
+        mission = self.robot.status().mission
+        walks = any(command in WALKS for command in self.behaviour.mapping.values())  # no walking, no choosing stage
+        return bool(walks and self.behaviour.destination_gestures and mission and mission.selecting)
 
     def _robot_changed(self, status) -> None:
         if self._was_halted and not status.latched:
             self._needs_release, self._candidate, self._quiet = True, None, 0
         self._was_halted = status.latched
+
+    def _mapping(self) -> dict:
+        base = self.behaviour.mapping
+        if self._selecting():  # finger counts choose a house; pointing does not walk
+            kept = {k: v for k, v in base.items() if v in ("stop", "confirm_action")}
+            return {**kept, **{k: f"select_{n}" for k, n in self.behaviour.destination_gestures.items()}}
+        extra = self.control.static_overrides() if self.control else {}
+        if extra:  # a mission gesture replaces what the same gesture did before; the displaced command is dropped
+            displaced = {v for v in extra.values()}
+            return {**{k: v for k, v in base.items() if v not in displaced}, **extra}
+        return base
 
     def _announce(self, command: str, prediction: Prediction) -> None:
         self.events.publish(EventType.ROBOT_COMMAND, {
@@ -74,33 +100,60 @@ class CommandService:
             self._candidate, self._latched, self._quiet = None, "stop", 0
             return Decision(kind="stop", command="stop", gesture=stops[0].label,
                             message=f"{gesture_name(stops[0].label)}: emergency stop")
+        mapping = self._mapping()
         recognised = [p for p in predictions if p.status == RecognitionState.RECOGNIZED]
-        commands = {self.behaviour.mapping.get(p.label) for p in recognised} - {None}
+        phase, before = self._selecting(), self._shown
+        if self._phase is not None and phase != self._phase:
+            self._ignore, self._candidate = before, None
+        self._phase = phase
+        self._shown = recognised[0].label if recognised else None
+        if self._ignore and recognised and all(p.label == self._ignore for p in recognised):
+            return Decision(kind="held", gesture=self._ignore, message="Lower your hand before the next gesture")
+        if recognised or any(p.status == RecognitionState.NO_HAND for p in predictions):
+            self._ignore = None
+        commands = {mapping.get(p.label) for p in recognised} - {None}
+        if commands and self.control and (why := self.control.static_block()):
+            self._candidate, self._frames = None, 0
+            return Decision(kind="held", message=why)
         if len(commands) != 1:
             return self._nothing(predictions, recognised, commands)
 
         command = commands.pop()
-        shown = next(p for p in recognised if self.behaviour.mapping.get(p.label) == command)
+        shown = next(p for p in recognised if mapping.get(p.label) == command)
         gesture, name = gesture_name(shown.label), NAMES[command]
         result = {"command": command, "gesture": shown.label}
         self.robot.keep_alive()
         self._quiet = 0
         now = self._clock()
+        repeats = command in self.behaviour.hold_to_repeat
+        self._seen_at = now
         if command != self._candidate:
             self._candidate, self._frames, self._since = command, 0, now
         self._frames += 1
+        if command in WALKS and command != self._latched and self.robot.status().action is not None:
+            return Decision(kind="holding", message=f"{gesture}: finishing the last step", **result)
         if self._needs_release:
             return Decision(kind="held", message=f"{gesture}: lower your hand first", **result)
-        if command == self._latched:
+        if command == self._latched and repeats and not self._refused:
+            if self.robot.status().action is not None:
+                self._done_at = now
+                return Decision(kind="holding", message=f"{gesture}: {name}", **result)
+            turning = command in ("rotate", "rotate_left")
+            if turning and (now - self._done_at) * 1000 < self.behaviour.turn_gap_ms:
+                return Decision(kind="holding", message=f"{gesture}: keep holding to turn again", **result)
+        elif command == self._latched:
             return Decision(kind="held", message=f"{gesture}: lower your hand to repeat", **result)
         if self._frames < self.behaviour.stable_frames \
                 or (now - self._since) * 1000 < self.behaviour.stable_ms:
             return Decision(kind="holding", message=f"{gesture}: hold for {name}", **result)
-        if (now - self._ran_at.get(command, -1e9)) * 1000 < self.behaviour.cooldown_ms:
+        if not repeats and (now - self._ran_at.get(command, -1e9)) * 1000 < self.behaviour.cooldown_ms:
             return Decision(kind="holding", message=f"{gesture}: waiting a moment", **result)
 
         self._latched, self._ran_at[command] = command, now
         done = self.robot.perform(command, "gesture", shown.label)
+        self._refused, self._done_at = not done, now
+        if self.control:
+            self.control.note_static()
         if done:
             self._announce(command, shown)
         return Decision(kind="executed" if done else "refused",
@@ -110,7 +163,7 @@ class CommandService:
         """One frame without a command. Frees the last command once it lasts."""
         released = bool(predictions) and all(
             p.status in (RecognitionState.NO_HAND, RecognitionState.NO_GESTURE)
-            or (p.status == RecognitionState.RECOGNIZED and not self.behaviour.mapping.get(p.label))
+            or (p.status == RecognitionState.RECOGNIZED and not self._mapping().get(p.label))
             for p in predictions)
         if not released:
             self._quiet = 0
@@ -121,21 +174,27 @@ class CommandService:
         self._quiet += 1
         if self._quiet >= self.behaviour.release_frames \
                 and (now - self._quiet_since) * 1000 >= self.behaviour.release_ms:
-            self._latched, self._needs_release = None, False
+            self._latched, self._needs_release, self._refused = None, False, False
 
     def _nothing(self, predictions, recognised, commands) -> Decision:
-        self._candidate = None
+        if (self._clock() - self._seen_at) * 1000 >= self.behaviour.flicker_ms or commands:
+            self._candidate = None
         if len(commands) > 1:
             self._quiet = 0
             return Decision(kind="conflict",
                             message="Two hands show different commands. No action.")
         self._observe_release(predictions)
+        if any(p.finger_angle is not None and p.finger_direction is None for p in predictions):
+            return Decision(kind="neutral", message="Between directions: point clearly up, down, left or right")
         if recognised and recognised[0].label != "no_gesture":
+            if self._selecting():
+                return Decision(kind="unmapped", gesture=recognised[0].label,
+                                message="Choose a house first: raise 1 to 4 fingers, then thumbs up")
             return Decision(kind="unmapped", gesture=recognised[0].label,
                             message=f"{gesture_name(recognised[0].label)} has no action")
         states = {p.status for p in predictions}
         if RecognitionState.UNCERTAIN in states:
-            return Decision(kind="uncertain", message="Uncertain: score below the threshold")
+            return Decision(kind="uncertain", message="Not sure what that is. Keep your whole hand in view and hold still")
         if RecognitionState.NO_HAND in states:
             return Decision(kind="neutral", message="No hand in view")
         return Decision(kind="neutral", message="No command gesture")

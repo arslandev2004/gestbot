@@ -6,6 +6,9 @@ import {
   decisionStore, interpretationStore, isLive, linkStore, predictionStore, robotStore, systemStore,
 } from "../../lib/stores/stores";
 import type { Prediction } from "../../types/api";
+import { liveViewStore, type LiveView } from "../../lib/liveView";
+import { Button } from "../../components/ui/Button";
+import { DynamicReadout } from "./DynamicReadout";
 
 const STATUS: Record<Prediction["status"], string> = {
   recognized: "Recognised", uncertain: "Uncertain", no_gesture: "No gesture",
@@ -40,12 +43,23 @@ export function Readout() {
   const running = useStore(systemStore, (s) => s?.session.state === "running");
   const lastAction = useStore(robotStore, (r) => r.last_action);
   const { words } = useRobotPose();
+  const view = useStore(liveViewStore);
   const [first, second] = predictions;
   const recognised = decision?.command ? COMMAND_NAMES[decision.command as RobotCommand] : "None";
   const command = live ? (running ? recognised : "Start the camera to begin")
     : simulated || "Start the simulation to begin";
   return (
     <section aria-label="Current prediction" className="grid gap-3 border-y border-line py-4">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Recognition view">
+        <span className="text-sm text-muted">Show</span>
+        {([["both", "Static + dynamic"], ["static", "Static only"], ["dynamic", "Dynamic only"]] as [LiveView, string][]).map(([id, label]) => (
+          <Button key={id} aria-pressed={view === id} onClick={() => liveViewStore.set(id)}>{label}</Button>
+        ))}
+        <span className="text-xs text-muted">Display only: static recognition and Stop keep working.</span>
+      </div>
+      {view !== "dynamic" && (
+        <>
+      <p className="text-xs font-semibold text-muted" data-testid="static-heading">Static gesture (E8)</p>
       <Row prediction={first} />
       {second && <Row prediction={second} />}
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -61,6 +75,9 @@ export function Readout() {
           </div>
         ))}
       </dl>
+        </>
+      )}
+      {view !== "static" && <DynamicReadout />}
     </section>
   );
 }

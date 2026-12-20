@@ -36,7 +36,7 @@ export function Component() {
               Only the Resume button releases a stop.
             </p>
           )}
-          <div><ButtonLink to={`/studio?gesture=${gesture.label}`} variant="primary">
+          <div><ButtonLink to={`/studio/deliver?gesture=${gesture.label}`} variant="primary">
             <Video aria-hidden /> Practise in Live Studio
           </ButtonLink></div>
         </div>

@@ -1,0 +1,1090 @@
+{
+  "version": 2,
+  "source": "Project-created provisional names. The DHG dataset publishes class numbers only; no official name is verified.",
+  "threshold": 0.647685,
+  "gestures": [
+    {
+      "class_id": 1,
+      "label": "class_01",
+      "name": "Open-Palm Swipe (image right)",
+      "name_status": "provisional",
+      "functional_name": "Turn Right (swipe)",
+      "functional_intent": "Turn right",
+      "category": "navigation",
+      "motion": "sweep_right",
+      "summary": "Open palm sweeps to the right of the camera image.",
+      "instructions": [
+        "Start: Hand raised, fingers spread, palm facing the camera.",
+        "Move: Sweep or tilt the whole hand toward the right side of the image in about 0.7 s, then pause.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Hand raised, fingers spread, palm facing the camera.",
+      "movement": "Sweep or tilt the whole hand toward the right side of the image in about 0.7 s, then pause.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "Move right (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": "rotate",
+        "note": "Held back: accepted only 49% of the time in cross-validation. The robot cannot slide sideways; turning is its way to face right."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/1",
+      "verification": "provisional",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.487,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Low acceptance in cross-validation: often rejected.",
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_01 (training recordings only)"
+    },
+    {
+      "class_id": 2,
+      "label": "class_02",
+      "name": "Open-Palm Swipe (image left)",
+      "name_status": "provisional",
+      "functional_name": "Turn Left (swipe)",
+      "functional_intent": "Turn left",
+      "category": "navigation",
+      "motion": "sweep_left",
+      "summary": "Open palm sweeps to the left of the camera image.",
+      "instructions": [
+        "Start: Hand raised, fingers spread, palm facing the camera.",
+        "Move: Sweep or tilt the whole hand toward the left side of the image in about 0.6 s, then pause.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Hand raised, fingers spread, palm facing the camera.",
+      "movement": "Sweep or tilt the whole hand toward the left side of the image in about 0.6 s, then pause.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "Move left (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": "rotate_left",
+        "note": "Held back: wrongly accepted 3 times in cross-validation. The robot cannot slide sideways."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/2",
+      "verification": "provisional",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.795,
+        "cv_accepted_share": 0.564,
+        "accepted_wrong": 3
+      },
+      "limitations": [
+        "Was wrongly accepted 3 times in cross-validation: do not map to a robot action.",
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_02 (training recordings only)"
+    },
+    {
+      "class_id": 3,
+      "label": "class_03",
+      "name": "Palm Lift",
+      "name_status": "provisional",
+      "functional_name": "Raise Arms (palm lift)",
+      "functional_intent": "Raise arms",
+      "category": "robot_movement",
+      "motion": "up",
+      "summary": "Open palm lifts straight up.",
+      "instructions": [
+        "Start: Open palm facing the camera at chest height.",
+        "Move: Lift the open hand upward in about 0.9 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open palm facing the camera at chest height.",
+      "movement": "Lift the open hand upward in about 0.9 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "Move up (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "The virtual robot has no arm movement, so this has no robot action yet (needs a new robot capability)."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/3",
+      "verification": "provisional",
+      "reliability": {
+        "level": "moderate",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.718,
+        "accepted_wrong": 0
+      },
+      "limitations": [],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_03 (training recordings only)"
+    },
+    {
+      "class_id": 4,
+      "label": "class_04",
+      "name": "Palm Fold Down",
+      "name_status": "provisional",
+      "functional_name": "Fold Palm Down",
+      "functional_intent": "Lower arms",
+      "category": "experimental",
+      "motion": "fold_down",
+      "summary": "Upright palm folds over to a flat palm-down hand moving down.",
+      "instructions": [
+        "Start: Upright open palm.",
+        "Move: Pivot the hand at the wrist until the palm faces down while moving down, about 0.8 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Upright open palm.",
+      "movement": "Pivot the hand at the wrist until the palm faces down while moving down, about 0.8 s.",
+      "orientation": "Upright, ending palm-down.",
+      "robot_meaning": "Distinctive movement (no action proposed).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Often confused with class 17; The virtual robot has no arm movement, so this has no robot action yet (needs a new robot capability)."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/4",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.769,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Often confused with Palm Lower (class 17)."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_04 (training recordings only)"
+    },
+    {
+      "class_id": 5,
+      "label": "class_05",
+      "name": "Two-Finger Point Right",
+      "name_status": "provisional",
+      "functional_name": "Point Right (two fingers)",
+      "functional_intent": "Turn right",
+      "category": "experimental",
+      "motion": "rotate_right",
+      "summary": "Two joined fingers rotate from upright to pointing right.",
+      "instructions": [
+        "Start: Index and middle fingers together, upright; other fingers curled.",
+        "Move: Rotate the two fingers from vertical to horizontal, pointing toward the right of the image, in about 0.7 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Index and middle fingers together, upright; other fingers curled.",
+      "movement": "Rotate the two fingers from vertical to horizontal, pointing toward the right of the image, in about 0.7 s.",
+      "orientation": "Fingers upright then sideways.",
+      "robot_meaning": "Rotation right (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Duplicate of the swipe and of the static Two up; start pose varied between people."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/5",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 0.949,
+        "cv_accepted_share": 0.718,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Start pose varied between people; needs human review.",
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_05 (training recordings only)"
+    },
+    {
+      "class_id": 6,
+      "label": "class_06",
+      "name": "Two-Finger Point Left",
+      "name_status": "provisional",
+      "functional_name": "Point Left (two fingers)",
+      "functional_intent": "Turn left",
+      "category": "experimental",
+      "motion": "rotate_left",
+      "summary": "Two joined fingers rotate to point left.",
+      "instructions": [
+        "Start: Fingers curled or pinched, then index and middle together.",
+        "Move: End with the two fingers pointing toward the left of the image, in about 0.6 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Fingers curled or pinched, then index and middle together.",
+      "movement": "End with the two fingers pointing toward the left of the image, in about 0.6 s.",
+      "orientation": "Fingers ending sideways.",
+      "robot_meaning": "Rotation left (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Duplicate of the swipe and of the static Two up, inverted; start pose varied between people."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/6",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 0.923,
+        "cv_accepted_share": 0.744,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Start pose varied between people; needs human review.",
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_06 (training recordings only)"
+    },
+    {
+      "class_id": 7,
+      "label": "class_07",
+      "name": "Fist to Two Fingers",
+      "name_status": "provisional",
+      "functional_name": "Show Two Fingers",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "finger_open",
+      "summary": "A closed fist opens to two raised fingers.",
+      "instructions": [
+        "Start: Closed fist.",
+        "Move: Raise index and middle fingers together in about 0.5 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Closed fist.",
+      "movement": "Raise index and middle fingers together in about 0.5 s.",
+      "orientation": "Fist then two fingers up.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "No clear robot meaning; finger-only and rarely accepted."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/7",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.487,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Finger-only: the live movement gate cannot see it; low acceptance."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_07 (training recordings only)"
+    },
+    {
+      "class_id": 8,
+      "label": "class_08",
+      "name": "Two Fingers to Fist",
+      "name_status": "provisional",
+      "functional_name": "Hide Two Fingers",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "finger_close",
+      "summary": "Two raised fingers close back toward a fist.",
+      "instructions": [
+        "Start: Index and middle fingers raised.",
+        "Move: Curl the fingers back toward a fist in about 0.5 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Index and middle fingers raised.",
+      "movement": "Curl the fingers back toward a fist in about 0.5 s.",
+      "orientation": "Fingers up then curled.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "No clear robot meaning; finger-only and rarely accepted."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/8",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.436,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Finger-only; lowest acceptance in cross-validation."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_08 (training recordings only)"
+    },
+    {
+      "class_id": 9,
+      "label": "class_09",
+      "name": "Index Tap",
+      "name_status": "provisional",
+      "functional_name": "Confirm (tap)",
+      "functional_intent": "Confirm: the robot nods yes",
+      "category": "social",
+      "motion": "tap",
+      "summary": "The raised index finger bends down and returns, like a tap.",
+      "instructions": [
+        "Start: Index finger raised, other fingers curled.",
+        "Move: Bend the index finger down and back up once in about 0.9 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Index finger raised, other fingers curled.",
+      "movement": "Bend the index finger down and back up once in about 0.9 s.",
+      "orientation": "Hand steady, finger moves.",
+      "robot_meaning": "Select / confirm (candidate).",
+      "robot": {
+        "state": "proposed",
+        "action": "confirm",
+        "candidate_action": null,
+        "note": "Finger-only: usable only in the timed test, not by the live movement gate."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/9",
+      "verification": "provisional",
+      "reliability": {
+        "level": "moderate",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.615,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Finger-only: the live movement gate cannot see it."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_09 (training recordings only)"
+    },
+    {
+      "class_id": 10,
+      "label": "class_10",
+      "name": "Palm Beckon",
+      "name_status": "provisional",
+      "functional_name": "Come Closer (beckon)",
+      "functional_intent": "Come closer",
+      "category": "robot_movement",
+      "motion": "beckon",
+      "summary": "A palm-up hand swings up and the fingers curl, like calling someone over.",
+      "instructions": [
+        "Start: Open palm facing up, roughly horizontal.",
+        "Move: Swing the hand upward then curl the fingers, about 1.3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open palm facing up, roughly horizontal.",
+      "movement": "Swing the hand upward then curl the fingers, about 1.3 s.",
+      "orientation": "Palm up, ending upright.",
+      "robot_meaning": "Call / attract attention (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "The robot moves on a grid along its heading; it cannot come toward the user. No robot action."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/10",
+      "verification": "provisional",
+      "reliability": {
+        "level": "moderate",
+        "cv_recall": 0.897,
+        "cv_accepted_share": 0.641,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Lower cross-validation recall than most classes."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_10 (training recordings only)"
+    },
+    {
+      "class_id": 11,
+      "label": "class_11",
+      "name": "Fist Opens Wide",
+      "name_status": "provisional",
+      "functional_name": "Spread Fingers",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "finger_open",
+      "summary": "A fist opens to spread fingers toward the camera.",
+      "instructions": [
+        "Start: Closed fist.",
+        "Move: Open all fingers wide, palm to the camera, in about 0.5 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Closed fist.",
+      "movement": "Open all fingers wide, palm to the camera, in about 0.5 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Easily mixed up with class 18; no clear robot meaning."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/11",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.692,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Easily mixed up with Palm Push (class 18); finger-only.",
+        "Finger-only gestures are not seen by the live wrist-movement gate."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_11 (training recordings only)"
+    },
+    {
+      "class_id": 12,
+      "label": "class_12",
+      "name": "Hand Wave",
+      "name_status": "provisional",
+      "functional_name": "Greet (wave)",
+      "functional_intent": "Say hello",
+      "category": "social",
+      "motion": "wave",
+      "summary": "The open hand waves from side to side.",
+      "instructions": [
+        "Start: Open hand raised, palm toward the camera.",
+        "Move: Rock the hand left and right at the wrist several times, about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open hand raised, palm toward the camera.",
+      "movement": "Rock the hand left and right at the wrist several times, about 3 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "Greet (proposed).",
+      "robot": {
+        "state": "proposed",
+        "action": "greet",
+        "candidate_action": null,
+        "note": "Pilot candidate: expressive and low consequence."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/12",
+      "verification": "provisional",
+      "reliability": {
+        "level": "good",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.821,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Longer, periodic gesture; amplitude varies."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_12 (training recordings only)"
+    },
+    {
+      "class_id": 13,
+      "label": "class_13",
+      "name": "Index Up Hold",
+      "name_status": "provisional",
+      "functional_name": "Hold Index Up",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "hold",
+      "summary": "An index finger is raised and held still.",
+      "instructions": [
+        "Start: Fist or relaxed hand.",
+        "Move: Raise the index finger and keep it still for about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Fist or relaxed hand.",
+      "movement": "Raise the index finger and keep it still for about 3 s.",
+      "orientation": "Finger up.",
+      "robot_meaning": "None: overlaps the static 'one' gesture.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "A held pose; the static One gesture already does this."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/13",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.667,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Held pose, not a movement."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_13 (training recordings only)"
+    },
+    {
+      "class_id": 14,
+      "label": "class_14",
+      "name": "V-Sign Hold",
+      "name_status": "provisional",
+      "functional_name": "Hold V-Sign",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "hold",
+      "summary": "Index and middle fingers are spread in a V and held still.",
+      "instructions": [
+        "Start: Relaxed hand.",
+        "Move: Make a V and keep it still for about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Relaxed hand.",
+      "movement": "Make a V and keep it still for about 3 s.",
+      "orientation": "Fingers up.",
+      "robot_meaning": "None: overlaps the static 'peace' gesture.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "A held pose; the static Peace gesture already does this."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/14",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.462,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Held pose; low acceptance."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_14 (training recordings only)"
+    },
+    {
+      "class_id": 15,
+      "label": "class_15",
+      "name": "Three-Finger Hold",
+      "name_status": "provisional",
+      "functional_name": "Hold Three Fingers",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "hold",
+      "summary": "Three fingers are raised and held still.",
+      "instructions": [
+        "Start: Relaxed hand.",
+        "Move: Raise index, middle and ring fingers and hold about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Relaxed hand.",
+      "movement": "Raise index, middle and ring fingers and hold about 3 s.",
+      "orientation": "Fingers up.",
+      "robot_meaning": "None: overlaps a static three-finger gesture.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "A held pose; a static three-finger gesture already exists."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/15",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.59,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Held pose, not a movement."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_15 (training recordings only)"
+    },
+    {
+      "class_id": 16,
+      "label": "class_16",
+      "name": "Palm-Up Rise",
+      "name_status": "provisional",
+      "functional_name": "Lift Palm Up",
+      "functional_intent": "Lift",
+      "category": "robot_movement",
+      "motion": "up",
+      "summary": "A hand held palm-up rises and tilts upward.",
+      "instructions": [
+        "Start: Palm up, held out in front.",
+        "Move: Raise and tilt the hand upward in about 0.9 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Palm up, held out in front.",
+      "movement": "Raise and tilt the hand upward in about 0.9 s.",
+      "orientation": "Palm up.",
+      "robot_meaning": "Move up (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Similar to class 3. The virtual robot has no arm movement, so this has no robot action yet (needs a new robot capability)."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/16",
+      "verification": "provisional",
+      "reliability": {
+        "level": "good",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.872,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Direction is similar to Palm Raise (class 3)."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_16 (training recordings only)"
+    },
+    {
+      "class_id": 17,
+      "label": "class_17",
+      "name": "Palm Lower",
+      "name_status": "provisional",
+      "functional_name": "Lower Arms (palm lower)",
+      "functional_intent": "Lower arms",
+      "category": "robot_movement",
+      "motion": "down",
+      "summary": "A raised open hand lowers to flat, palm down.",
+      "instructions": [
+        "Start: Raised open hand.",
+        "Move: Lower the hand until it is flat, palm down, in about 1 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Raised open hand.",
+      "movement": "Lower the hand until it is flat, palm down, in about 1 s.",
+      "orientation": "Ends palm down.",
+      "robot_meaning": "Move down (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Confused with class 4 in cross-validation (and wrongly accepted twice). The virtual robot has no arm movement, so this has no robot action yet (needs a new robot capability)."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/17",
+      "verification": "provisional",
+      "reliability": {
+        "level": "moderate",
+        "cv_recall": 0.923,
+        "cv_accepted_share": 0.923,
+        "accepted_wrong": 2
+      },
+      "limitations": [
+        "Confused with Palm Fold Down (class 4); 2 wrong acceptances in cross-validation."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_17 (training recordings only)"
+    },
+    {
+      "class_id": 18,
+      "label": "class_18",
+      "name": "Palm Push",
+      "name_status": "provisional",
+      "functional_name": "Push Palm Forward",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "push",
+      "summary": "An open palm is pushed toward the camera.",
+      "instructions": [
+        "Start: Open palm (some people start from a fist).",
+        "Move: Push the open hand toward the camera in about 1.1 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open palm (some people start from a fist).",
+      "movement": "Push the open hand toward the camera in about 1.1 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Not 'Move Back': the hand comes toward the camera, it is easily mixed up with class 11, and the robot already goes backward from the static Peace, inverted gesture."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/18",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.744,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Easily mixed up with Fist Burst Open (class 11)."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_18 (training recordings only)"
+    },
+    {
+      "class_id": 19,
+      "label": "class_19",
+      "name": "Palm Flip Upright",
+      "name_status": "provisional",
+      "functional_name": "Flip Palm Upright",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "flip",
+      "summary": "A low palm-up hand flips to an upright open hand.",
+      "instructions": [
+        "Start: Low hand, palm up.",
+        "Move: Rotate the hand to upright while lifting it, about 0.7 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Low hand, palm up.",
+      "movement": "Rotate the hand to upright while lifting it, about 0.7 s.",
+      "orientation": "Palm up to upright.",
+      "robot_meaning": "Distinctive movement (no action proposed).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "No clear robot meaning."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/19",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 0.923,
+        "cv_accepted_share": 0.744,
+        "accepted_wrong": 1
+      },
+      "limitations": [],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_19 (training recordings only)"
+    },
+    {
+      "class_id": 20,
+      "label": "class_20",
+      "name": "Two-Finger Oscillation A",
+      "name_status": "provisional",
+      "functional_name": "Shake Two Fingers (A)",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "wiggle",
+      "summary": "Two joined fingers oscillate repeatedly (variant A).",
+      "instructions": [
+        "Start: Index and middle together.",
+        "Move: Move the two fingers back and forth for about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Index and middle together.",
+      "movement": "Move the two fingers back and forth for about 3 s.",
+      "orientation": "Varies.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Often confused with class 21."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/20",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.718,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Often confused with variant B (class 21); needs review."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_20 (training recordings only)"
+    },
+    {
+      "class_id": 21,
+      "label": "class_21",
+      "name": "Two-Finger Oscillation B",
+      "name_status": "provisional",
+      "functional_name": "Shake Two Fingers (B)",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "wiggle",
+      "summary": "Two joined fingers oscillate repeatedly (variant B).",
+      "instructions": [
+        "Start: Index and middle together.",
+        "Move: Move the two fingers back and forth for about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Index and middle together.",
+      "movement": "Move the two fingers back and forth for about 3 s.",
+      "orientation": "Varies.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "Often confused with class 20."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/21",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.821,
+        "accepted_wrong": 1
+      },
+      "limitations": [
+        "Often confused with variant A (class 20); needs review."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_21 (training recordings only)"
+    },
+    {
+      "class_id": 22,
+      "label": "class_22",
+      "name": "Two-Finger Fold",
+      "name_status": "provisional",
+      "functional_name": "Fold Fingers Forward",
+      "functional_intent": null,
+      "category": "experimental",
+      "motion": "finger_close",
+      "summary": "Two raised fingers fold into a forward-pointing hand.",
+      "instructions": [
+        "Start: Two raised fingers (a fist for some people).",
+        "Move: Fold the fingers forward toward the camera in about 0.9 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Two raised fingers (a fist for some people).",
+      "movement": "Fold the fingers forward toward the camera in about 0.9 s.",
+      "orientation": "Toward camera.",
+      "robot_meaning": "None yet.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "No clear robot meaning; start pose varied between people."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/22",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.564,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Start pose varied between people; needs review.",
+        "Finger-only gestures are not seen by the live wrist-movement gate."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_22 (training recordings only)"
+    },
+    {
+      "class_id": 23,
+      "label": "class_23",
+      "name": "Open-Close Pulse",
+      "name_status": "provisional",
+      "functional_name": "Celebrate (pulse)",
+      "functional_intent": "Celebrate",
+      "category": "social",
+      "motion": "pulse",
+      "summary": "An open hand closes to a fist and reopens, about twice.",
+      "instructions": [
+        "Start: Open hand, fingers spread.",
+        "Move: Close and open the hand about two times in about 1.1 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open hand, fingers spread.",
+      "movement": "Close and open the hand about two times in about 1.1 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "Celebrate (proposed).",
+      "robot": {
+        "state": "proposed",
+        "action": "celebrate",
+        "candidate_action": null,
+        "note": "Pilot candidate: expressive and low consequence. Finger-only: usable in the timed test."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/23",
+      "verification": "provisional",
+      "reliability": {
+        "level": "moderate",
+        "cv_recall": 0.949,
+        "cv_accepted_share": 0.641,
+        "accepted_wrong": 1
+      },
+      "limitations": [
+        "Finger-only: the live movement gate cannot see it."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_23 (training recordings only)"
+    },
+    {
+      "class_id": 24,
+      "label": "class_24",
+      "name": "Thumbs-Up Hold",
+      "name_status": "provisional",
+      "functional_name": "Hold Thumbs-Up",
+      "functional_intent": "Approve",
+      "category": "experimental",
+      "motion": "hold",
+      "summary": "A thumbs-up held still.",
+      "instructions": [
+        "Start: Fist.",
+        "Move: Raise the thumb and hold about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Fist.",
+      "movement": "Raise the thumb and hold about 3 s.",
+      "orientation": "Thumb up.",
+      "robot_meaning": "None: overlaps the static 'like' gesture.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "A held pose; the static Like gesture already makes the robot happy, and there is no 'approve' action."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/24",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.718,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Held pose, not a movement."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_24 (training recordings only)"
+    },
+    {
+      "class_id": 25,
+      "label": "class_25",
+      "name": "OK-Sign Hold",
+      "name_status": "provisional",
+      "functional_name": "Hold OK Sign",
+      "functional_intent": "Confirm",
+      "category": "experimental",
+      "motion": "hold",
+      "summary": "The OK sign (thumb and index ring) held still.",
+      "instructions": [
+        "Start: Relaxed hand.",
+        "Move: Form the ring and hold about 3 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Relaxed hand.",
+      "movement": "Form the ring and hold about 3 s.",
+      "orientation": "Palm toward camera.",
+      "robot_meaning": "None: overlaps the static 'ok' gesture.",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "A held pose; the static OK gesture already means Continue, so mapping Confirm here would conflict."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/25",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.744,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Held pose, not a movement."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_25 (training recordings only)"
+    },
+    {
+      "class_id": 26,
+      "label": "class_26",
+      "name": "Thumb-Out Swipe (image right)",
+      "name_status": "provisional",
+      "functional_name": "Next (thumb swipe right)",
+      "functional_intent": "Next",
+      "category": "experimental",
+      "motion": "sweep_right",
+      "summary": "A fist with the thumb out moves to the right.",
+      "instructions": [
+        "Start: Open hand closing to a fist.",
+        "Move: Close the fist, thumb out, and move it toward the right of the image, about 1.1 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open hand closing to a fist.",
+      "movement": "Close the fist, thumb out, and move it toward the right of the image, about 1.1 s.",
+      "orientation": "Thumb pointing right.",
+      "robot_meaning": "Move right (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "The robot has no next or previous action."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/26",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "experimental",
+        "cv_recall": 1.0,
+        "cv_accepted_share": 0.615,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_26 (training recordings only)"
+    },
+    {
+      "class_id": 27,
+      "label": "class_27",
+      "name": "Thumb-Out Swipe (image left)",
+      "name_status": "provisional",
+      "functional_name": "Previous (thumb swipe left)",
+      "functional_intent": "Previous",
+      "category": "experimental",
+      "motion": "sweep_left",
+      "summary": "A fist with the thumb out moves to the left.",
+      "instructions": [
+        "Start: Open hand closing to a fist.",
+        "Move: Close the fist, thumb out, and move it toward the left of the image, about 1.1 s.",
+        "Finish clearly, then pause for a moment before trying again."
+      ],
+      "starting_position": "Open hand closing to a fist.",
+      "movement": "Close the fist, thumb out, and move it toward the left of the image, about 1.1 s.",
+      "orientation": "Thumb pointing left.",
+      "robot_meaning": "Move left (candidate).",
+      "robot": {
+        "state": "disabled",
+        "action": null,
+        "candidate_action": null,
+        "note": "The robot has no next or previous action; lowest acceptance in cross-validation."
+      },
+      "model": "dynamic_svm",
+      "min_confidence": 0.647685,
+      "demonstration_asset": "/api/v1/dynamic/videos/27",
+      "verification": "needs_review",
+      "reliability": {
+        "level": "low",
+        "cv_recall": 0.974,
+        "cv_accepted_share": 0.436,
+        "accepted_wrong": 0
+      },
+      "limitations": [
+        "Lowest acceptance in cross-validation: often rejected.",
+        "Left and right are as the camera image shows them. The training recordings may be mirrored relative to your view, so check the clip; this is still to be verified."
+      ],
+      "evidence": "docs/dynamic_gesture_catalogue.csv row class_27 (training recordings only)"
+    }
+  ]
+}

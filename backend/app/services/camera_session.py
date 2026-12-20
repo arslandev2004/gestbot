@@ -22,6 +22,7 @@ from app.schemas.events import EventType
 from app.schemas.robot import ENGAGED
 from app.schemas.session import SessionError, SessionState, SessionStatus
 from app.schemas.system import CameraStatus, RecognitionStatus, SandboxStatus
+from app.services.asl_service import AslService
 from app.services.model_service import ModelService
 from app.services.recognition_service import RecognitionService
 from app.services.robot_state_service import RobotStateService
@@ -85,6 +86,10 @@ class FrameGrabber(threading.Thread):
                 raise SessionFailure("CAMERA_UNAVAILABLE") from self.error
             return self._latest if self._latest and self._latest[0] > number else None
 
+    def newest(self):
+        """The newest frame, whether or not anyone has used it: (number, frame, captured at) or None."""
+        return self._latest
+
     @property
     def finished(self) -> bool:
         return self._finished
@@ -107,12 +112,14 @@ class CameraSessionService:
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
-        self._latest = None  # (number, frame, hands) for the preview
+        self._latest = None  # (number, frame, hands): the newest frame analysed
+        self._grabber: FrameGrabber | None = None  # its newest frame goes to the preview, hands drawn from _latest
         self._status = SessionStatus()
         self.camera = CameraStatus.NOT_INITIALIZED
         self.sandbox: SandboxStatus | None = None  # unknown until a session tries it
         self.skeleton = True
         self.on_change: Callable[[], None] = lambda: None
+        self.asl = AslService(events)
         self.encode_ms: list[float] = []
 
     def status(self) -> SessionStatus:
@@ -163,9 +170,16 @@ class CameraSessionService:
     def preview(self, after: int) -> tuple[int, bytes] | None:
         """The newest frame as JPEG if it is newer than `after`. Encodes on request."""
         latest = self._latest
-        if latest is None or latest[0] <= after or self._status.state != SessionState.RUNNING:
+        if latest is None or self._status.state != SessionState.RUNNING:
             return None
-        number, frame, hands = latest
+        # The picture is the newest camera frame, not the newest analysed one: analysis runs slower than the camera
+        # and the preview would otherwise lag and stutter with it. The skeleton is the last analysed one.
+        grabber = self._grabber
+        live = grabber.newest() if grabber is not None else None
+        number, frame = (live[0], live[1]) if live is not None and live[0] >= latest[0] else latest[:2]
+        hands = latest[2]
+        if number <= after:
+            return None
         start = time.perf_counter()
         data = self.renderer(frame, hands, self._mirror(), self.skeleton)
         self.encode_ms = [*self.encode_ms[-49:], (time.perf_counter() - start) * 1000]
@@ -185,6 +199,7 @@ class CameraSessionService:
             log("session_failed", logging.ERROR, exc_info=True, code=failure)
         finally:
             self._latest = None
+            self.recognition.shadow_stop()
             if failure == "SANDBOX_UNAVAILABLE":
                 self.sandbox = SandboxStatus.UNAVAILABLE
             if failure == "CAMERA_UNAVAILABLE":
@@ -205,6 +220,7 @@ class CameraSessionService:
 
     def _session(self) -> None:
         adapter = self.model.adapter()
+        self.recognition.shadow_start()  # loads the dynamic model before the camera is on
         # The sandbox first, so the camera is not on while it starts.
         with self.landmarker_factory() as landmarker:
             self.sandbox = SandboxStatus.AVAILABLE
@@ -215,17 +231,22 @@ class CameraSessionService:
                     self._set(SessionState.STARTING, stage="camera")
             grabber = FrameGrabber(self.camera_factory, self._stop)
             grabber.start()
+            self._grabber = grabber
             try:
                 self._process(grabber, landmarker, adapter)
             finally:
+                self._grabber = None
                 grabber.close()
+                self.asl.release()  # no Holistic worker outlives the camera session
+                self.asl.deactivate()  # and the next session starts with the hand detector
 
     def _process(self, grabber: FrameGrabber, landmarker, adapter) -> None:
         number = processed_total = detect_failures = recognition_failures = 0
         started = window_start = published_at = last_client = time.perf_counter()
         last_signature, last_timestamp = None, -1
-        window: dict[str, list[float]] = {"inference": [], "processing": [], "latency": []}
+        window: dict[str, list[float]] = {"inference": [], "processing": [], "latency": [], "detect": [], "recognition": []}
         skipped = 0
+        window_number = window_skipped = 0  # frame counter and skips at the start of the metrics window
         while not self._stop.is_set():
             item = grabber.newer_than(number, 0.5)
             now = time.perf_counter()
@@ -244,45 +265,58 @@ class CameraSessionService:
             if self._status.state == SessionState.STARTING:
                 self.camera = CameraStatus.INITIALIZED
                 self._set(SessionState.RUNNING, width=width, height=height)
-                window_start = now
+                window_start, window_number, window_skipped = now, number - 1, skipped
             last_timestamp = max(int((now - started) * 1000), last_timestamp + 1)
-            try:
-                hands = landmarker.detect_for_video(frame, last_timestamp)
-                detect_failures = 0
-            except Exception as error:
-                if type(error).__name__ != "HandLandmarkerError":
-                    raise  # the sandbox itself failed: no retry, no fallback
-                hands, detect_failures = None, detect_failures + 1
-            if self._stop.is_set():
-                return
+            # ASL context: once its worker is ready Holistic replaces the hand detector, never both. While the
+            # worker starts (about 10 s) the hand pipeline keeps the camera and the preview alive.
+            asl_hands = self.asl.process(frame, captured * 1000.0) if self.asl.wanted else self.asl.idle()
+            asl_mode = asl_hands is not None
+            if asl_mode:
+                hands = asl_hands
+            else:
+                detect_start = time.perf_counter()
+                try:
+                    hands = landmarker.detect_for_video(frame, last_timestamp)
+                    detect_failures = 0
+                except Exception as error:
+                    if type(error).__name__ != "HandLandmarkerError":
+                        raise  # the sandbox itself failed: no retry, no fallback
+                    hands, detect_failures = None, detect_failures + 1
+                if self._stop.is_set():
+                    return
 
-            signature = None if hands is None else tuple(h.handedness for h in hands)
-            due = time.perf_counter() - published_at >= PUBLISH_INTERVAL
-            predictions = self.recognition.process_hands(hands, width, height, publish=False,
-                                                         captured=captured)
-            signature = (signature, tuple((p.status, p.label) for p in predictions),
-                         self.recognition.decision.message)
-            if due or signature != last_signature:
-                self.recognition.publish(predictions)
-                published_at, last_signature = time.perf_counter(), signature
-            failed = any(p.rejection_reason == "recognition_failed" for p in predictions)
-            recognition_failures = recognition_failures + 1 if failed else 0
-            if max(detect_failures, recognition_failures) >= MAX_FAILURES:
-                raise SessionFailure("RECOGNITION_FAILED")
+                recognise_start = time.perf_counter()
+                window["detect"].append((recognise_start - detect_start) * 1000)
+                signature = None if hands is None else tuple(h.handedness for h in hands)
+                due = time.perf_counter() - published_at >= PUBLISH_INTERVAL
+                predictions = self.recognition.process_hands(hands, width, height, publish=False,
+                                                             captured=captured, number=number)
+                window["recognition"].append((time.perf_counter() - recognise_start) * 1000)
+                signature = (signature, tuple((p.status, p.label) for p in predictions),
+                             self.recognition.decision.message)
+                if due or signature != last_signature:
+                    self.recognition.publish(predictions)
+                    published_at, last_signature = time.perf_counter(), signature
+                failed = any(p.rejection_reason == "recognition_failed" for p in predictions)
+                recognition_failures = recognition_failures + 1 if failed else 0
+                if max(detect_failures, recognition_failures) >= MAX_FAILURES:
+                    raise SessionFailure("RECOGNITION_FAILED")
 
             self._latest = (number, frame, hands or [])
             processed_total += 1
             done = time.perf_counter()
             window["processing"].append((done - now) * 1000)
             window["latency"].append((done - captured) * 1000)
-            if hands is not None and getattr(landmarker, "last_inference_ms", None) is not None:
+            if not asl_mode and hands is not None and getattr(landmarker, "last_inference_ms", None) is not None:
                 window["inference"].append(landmarker.last_inference_ms)
             if done - window_start >= METRICS_INTERVAL:
-                self._publish_metrics(window, done - window_start, processed_total, skipped)
-                window_start = done
+                self._publish_metrics(window, done - window_start, processed_total, skipped,
+                                      number - window_number, skipped - window_skipped)
+                window_start, window_number, window_skipped = done, number, skipped
                 window = {key: [] for key in window}
 
-    def _publish_metrics(self, window: dict, seconds: float, total: int, skipped: int) -> None:
+    def _publish_metrics(self, window: dict, seconds: float, total: int, skipped: int,
+                         captured_frames: int = 0, skipped_in_window: int = 0) -> None:
         def median(values):
             return round(statistics.median(values), 1) if values else None
 
@@ -291,7 +325,13 @@ class CameraSessionService:
             "inference_ms": median(window["inference"]),
             "processing_ms": median(window["processing"]),
             "latency_ms": median(window["latency"]),
+            "detect_ms": median(window["detect"]),  # camera frame handed to the sandbox until the landmarks are back
+            "recognition_ms": median(window["recognition"]),  # landmarks to decision, in the backend
             "preview_encode_ms": median(self.encode_ms),
             "frames_processed": total,
             "frames_skipped": skipped,
+            # measured over this window: frames the camera delivered per second, and the share of them not analysed
+            "camera_fps": round(captured_frames / seconds, 1) if seconds > 0 and captured_frames > 0 else None,
+            "dropped_percent": (round(100.0 * skipped_in_window / captured_frames, 1)
+                                if captured_frames > 0 else None),
         })

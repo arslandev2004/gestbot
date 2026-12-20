@@ -447,3 +447,95 @@ Decisions approved: G3, nested participant-based CV with a 4-fold inner loop, on
 * Schema hashes: dyn-v1 `832f312a7c53bb0d`, dyn-v2 `120b147924d7727c`. Background manifest sha256 starts `ff4ddf6fceb9e65b` (544 unverified candidates; 120-window review sheet kept; no recordings made).
 * Caveat: Git may convert line endings on a fresh checkout (autocrlf warnings), which would change source-file hashes; verify on this working copy.
 
+## Task 15 — preflight and benchmark (2026-12-18; no model trained, nothing committed)
+
+Preflight passed (plan hash, freeze verify identical, participant separation, resources). 27-class scope versioned in `configs/dynamic_models_scope27.json` (original plan and freeze unchanged). Benchmark on training participants: full nested schedule about 5.7 h serial, about 3.9 h wall at the measured 1.45x speed-up with 3 workers; RF is 78% of it. Reduced schedule proposed in `docs/dynamic_reduced_schedule_proposal.md` (deviation: RF without inner search; conditions A and B first). Awaiting approval before any training. New: `dynamic_v2/training.py`, `scripts/run_dyn_experiment.py`, outputs in `artifacts/results/dynamic_experiment/`.
+
+## Task 15 — deviations recorded before training (2026-12-18)
+Six deviations D1 to D6 are in `docs/dynamic_deviations_task15.md` (27 labels, conditions A and B only, Random Forest fixed, R2 on candidates, inner selection by predict(), threshold needs accepted predictions). Schedule `reduced6-v1` in `configs/dynamic_schedule_reduced6.json`. Written before any model was fitted.
+
+## Task 15 — reduced six-cell experiment completed (2026-12-18)
+
+Cross-validation (78 units), aggregation, one validation comparison and the final refit completed; results in `docs/dynamic_results_reduced6.md`, files in `artifacts/results/dynamic_experiment/run_reduced6/` (not committed). Selected by the preregistered rule: A SVM (dyn-v1), CV macro F1 0.964, validation 0.960, threshold 0.6477; no dyn-v1 vs dyn-v2 difference detected (all paired intervals include 0). Candidate ceiling failed on validation for A RF (0.061) and B MLP (0.051). C and D not run. Sealed test untouched; E8, command engine and application unchanged; freeze verifies identical; nothing committed or pushed. New: `dynamic_v2/runner.py`, `scripts/run_reduced6.py`, `tests/test_dynamic_v2_training.py` (8 tests), `configs/dynamic_schedule_reduced6.json`.
+
+## Task 16 Part A — sealed-test evaluation done (2026-12-18, once)
+
+dyn-v1 + RBF SVM on the 324 sealed videos: accuracy 0.9846, macro F1 0.9847, balanced accuracy 0.9846, coverage 71.6% at threshold 0.647685, 0 errors among 232 accepted, mean latency 6.8 ms. Five errors, all rejected by the threshold. Report: `docs/dynamic_sealed_test_results.md`; script `scripts/evaluate_sealed_test.py`; marker prevents a second run. Only `features/sealed_test` files were opened. The sealed test is now spent; no tuning or model change may use it.
+
+
+## Task 16 Part B — dynamic recognition in shadow mode (2026-12-18)
+
+* `src/gesturecontrol/realtime/shadow_model.py` loads `final_A_svm.joblib` only after the SHA-256 equals the contract, the contract equals the dyn-v1 layout (schema, source hash, names hash, 32 steps, 104 columns, labels) and the estimator reports classes 1..27; the wrapper is `ScoringClassifier` with the stored threshold 0.647685.
+* `backend/app/services/dynamic_shadow.py` runs the existing `RecognitionRouter` (sequence buffer, movement detector) with an empty mapping after E8 and the command engine have acted on the frame. Static masking is only recorded (`would_mask_static`), never applied. Failures are swallowed and counted. Diagnostics feed `GET /api/v1/dynamic/status` and the new `recognition.dynamic` event.
+* Frontend: separate "Dynamic gesture" block (Shadow mode badge, route, `Class NN`, confidence, state); the static block is headed "Static gesture (E8)". Classes keep their dataset numbers; no names invented.
+* Unchanged: E8, the command engine, the frozen dataset, the model, `configs/dynamic_commands.json` (`mapping: {}`). STOP is decided before the shadow runs.
+* Tests: backend 198 passed (11 new), frontend 60 passed (2 new), typecheck and lint clean.
+* Freeze check after Part B: `freeze --verify --background-manifest artifacts/results/dynamic_background/dhg_candidates_manifest.csv` identical (70a19ea5...). Without the manifest flag the background section reports as changed; that is a missing argument, not a data change. Root tests 527 passed, 4 skipped.
+
+## Task 16 Part C — live shadow test (2026-12-18)
+Real camera, backend and sandbox for two runs (see `docs/live_shadow_results.md`): camera 30.6 FPS, processing 17.9 FPS, latency median 45.8 ms (p95 95.7 ms), shadow cost 0.05 ms median per frame, 0 accepted dynamic classes and 0 dynamic commands, REST stop 5.9 ms. No person performed gestures (hand visible in 1.4% of frames), so live accuracy and the stop gesture on camera are not measured.
+
+## Frontend finalisation and Gesture Testing Lab (2026-12-18)
+* Dashboard (Live Studio): camera FPS, processing FPS, capture-to-result latency, dropped frames (per second, from the backend's one-second window; "Not measured" when absent), static E8 block and a separate dynamic shadow block, STOP unchanged. Backend `performance.metrics` gained `camera_fps` and `dropped_percent`.
+* Gesture Guide: Static (E8) tab unchanged; new Dynamic tab with all 27 numbered DHG classes. No verified name or movement description exists (Info.docx and the dataset pages give numbers only), so none is invented; each class shows a local filmstrip from a training/validation recording (`scripts/make_class_examples.py`, sealed participants excluded, served from git-ignored `artifacts/` by `GET /api/v1/dynamic/examples/{n}`), with CC BY 4.0 attribution.
+* Testing Lab, new "Model test" tab: static E8 or dynamic SVM, expected gesture, instructions, Start/Reset, attempt scoring (correct, incorrect, rejected, no result), history, CSV export. An attempt listens only after its countdown; static ignores the first 300 ms, dynamic waits for a quiet hand and scores only a segment finished after that (segment counter), so stale results are never scored. Dynamic attempts send no request to the robot.
+* Dynamic model now loads in a background thread (a 3 s synchronous load made session start slow and broke a start/stop test).
+* Tests: backend 200 passed, frontend 71 passed (11 new), tsc and eslint clean, freeze verify identical, no change to src/gesturecontrol or configs.
+
+## Task 17: dynamic gesture identification and command design
+* Reviewed all 27 DHG classes from training-participant recordings only (contact sheets of 5 participants per class plus landmark statistics for 39 training videos per class). No sealed-test video or feature was accessed; no retraining; frozen dataset and model unchanged.
+* New: `docs/dynamic_gesture_catalogue.md/.csv` (all names "not verified"; labels are project-created), `docs/dynamic_gesture_evidence.csv`, `docs/dynamic_class_reliability_cv.csv`, `docs/dynamic_robot_command_mapping.md` (proposal only; configs untouched), `docs/dynamic_guide_frontend_requirements.md`, scripts `catalogue_contact_sheets.py`, `catalogue_landmark_stats.py`, `build_catalogue.py`.
+* Chapters 1-2 are not in the repository; requirements were taken from the other docs. Nothing committed.
+
+## Dynamic gesture identity system
+* Centralised validated catalogue `configs/dynamic_gesture_catalogue.json` (27 provisional names, categories, instructions, reliability from CV, mapping state), served read-only at `GET /api/v1/dynamic/catalogue`. Only 12 and 23 are "proposed"; nothing is approved; nothing can execute; STOP cannot be linked.
+* Dynamic Guide rebuilt (cards, search, filters, detail, schematic diagrams); Model test dynamic mode shows learn card, expected vs predicted names, feedback, retry and an SVM explainer; live readout shows names.
+* Tests: backend 213 passed, frontend 80 passed, tsc/eslint/build clean, freeze verify identical. Docs: `docs/dynamic_gesture_identity_system.md`. Not committed.
+
+## Task 18: functional gesture vocabulary and controlled dynamic commands
+* Catalogue v2: functional names (what the robot does) separate from physical names; categories navigation / robot movement / social / system / experimental; `configs/robot_actions.json` lists exactly the 19 real robot actions (test-checked); unified read-only registry `GET /api/v1/gestures/registry`.
+* Only dynamic 09 (nod), 12 (greet), 23 (celebrate) are "proposed"; 01/02 held back; 03/10/16/17 have no robot action; the rest experimental. Nothing approved.
+* Opt-in `DynamicCommandGate` (off by default, per session, timed test capture only, STOP/busy/duplicate/cooldown/static-conflict checks, source `dynamic_gesture`). E8, command engine, STOP policy unchanged.
+* Frontend: new "Robot commands" guide (by action, static vs dynamic, Try gesture), Model test with a third "Robot interaction" mode (command preview, opt-in switch, robot response). Docs: `docs/robot_interaction_vocabulary.md`, `docs/multimodal_interaction_roadmap.md`.
+* Tests: see the final run in the Task 18 report. Not committed. Live recognition of the proposed gestures is untested.
+
+## Live Studio recognition view
+* Live Studio: "Show: Static + dynamic / Static only / Dynamic only" (display only; recognition and Stop unchanged) and a "Record a dynamic gesture" button (3 s countdown, 2.5 s timed capture classified once by the dynamic SVM, named result, rejection and no-hand messages). Needed because the live movement gate cannot see finger-only gestures. Shadow mode; never moves the robot. Tests: frontend 95 passed.
+
+## Live listening (dynamic gestures without pressing record)
+* Dynamic shadow service now classifies the latest ~2.5 s of frames in a background thread every 0.4 s (windows ending within the last 0.5 s), reports a class only after two agreeing results, then ignores the same movement for 2 s. On by default, switchable in Live Studio (`POST /api/v1/dynamic/live`). Shadow only: it never creates a command and does not use the command gate. The camera thread only appends frames.
+* Replay of stored training-participant recordings (`scripts/replay_live_listening.py`, no camera, no sealed test): 28 of 36 sampled videos reported the right class, 3 reported a wrong class, 5 nothing; evaluation cost median 31 ms, max 117 ms. Training participants, so optimistic; false reports on non-gesture hands are NOT measured. Not tested live with a camera.
+
+## On-camera status
+* The camera picture now carries a status bar: Get ready (countdown), Perform the gesture now, Working out the result, "You performed <name> · %" (4 s, with a "Cooldown" chip for the first 2 s after a live result), "Not recognised" with the reason, and "Listening" otherwise. Backend payload gained `result_seq`. Frontend tests 101 passed.
+
+## Delivery simulator (Live Studio)
+* New 2.5D SVG delivery floor (`DeliveryStage`): wheeled robot with a package tray, indoor warehouse with corridor, shelves/plants/cones/crates (decorative, outside the robot's 5x5 area), PICKUP and DELIVERY pads, one package (static; no collection or mission logic). Robot drawn from `robotStore` (position, heading, state); motion by a small rAF loop that writes to the SVG, runs only while moving, and pauses/freezes on Pause/Stop. Live Studio: webcam left, simulator right with manual controls (forward, backward, turn left/right, Start, Pause/Continue, Stop, Reset, speed).
+* Reset: `POST /api/v1/robot/reset` and simulator equivalent (centre, facing right, idle); refused while stopped (only Resume releases a stop). Dynamic mappings, E8, command engine, STOP policy unchanged.
+* Verified in headless Edge against the real backend (move, turn, pause mid-move, continue, stop, reset); rAF median 16.7 ms (60 fps), 246 SVG nodes, idle script cost ~0. Frontend 106 tests, backend 227 tests.
+
+## Task 19.2: package delivery mission (backend-authoritative)
+
+- `RobotStateService` now owns the mission: new commands `pickup` / `deliver` (button only, no gesture mapping yet), obstacles and edge as collisions (`app/services/delivery_world.py`: 5 crates, pickup zone = cell (-2,2) plus neighbours, delivery = exactly cell (2,-2)), package state (at_pickup / on_robot / delivered), mission states (ready, navigate_to_pickup, package_collected, transporting, delivery_completed), timer, command count, blocked count, `last_event` for UI feedback. Sent as `mission` inside the normal `robot.state` payload.
+- STOP, disconnect and reset cancel a movement still in progress (the robot is put back where it started); nothing is queued, so Resume never replays old moves. Pickup/deliver are refused while still moving, twice, or in the wrong place.
+- Frontend: obstacles, teal pickup zone / orange delivery cell with a pulsing current objective, package that follows the tray with an arc animation, feedback flash, mission strip (objective, 5 steps, time, commands, blocked), completion summary, Pick up / Deliver / Reset mission buttons.
+- Tests: backend 246 passed (19 new in `test_delivery_mission.py`, including a full delivery over `/api/v1/robot/command`); frontend 110 passed; tsc, eslint, build clean; frozen dataset identical.
+- Measured (headless Edge, 3 s move+turn): rAF median 16.6 ms, p95 18.2, max 20.2; 23 ms script; 302 SVG nodes; heap 5 MB; idle script 1 ms/3 s.
+- Demo: `node artifacts/screens/mission.mjs` drives a whole delivery by clicking the real buttons (25 s, 21 commands, 0 blocked); screenshots `artifacts/screens/m*.png`.
+
+## Task 19.3: hybrid gesture control of the delivery mission
+- New `configs/mission_gestures.json` (profile overlay: Fist = pickup, OK = deliver; four experimental dynamic mappings), `app/services/hybrid_control.py` (arbitration, epoch cancellation, outcomes), `POST/GET /api/v1/interaction`, hooks in `CommandService` (profile mapping, motion hold, dynamic-only) and `DynamicShadowService` (motion signal, live result routing, interaction state in the dynamic event). Nothing retrained; defaults unchanged.
+- Live Studio: Gesture control panel (status phases, stage-aware guide with STOP always shown, switches). Full details, mapping table, limits, manual test: `docs/hybrid_gesture_control.md`.
+- Tests: backend 266 passed (20 new in `test_hybrid_control.py`, including a complete hybrid delivery); frontend 118 passed (8 new); tsc, eslint, build clean. Live webcam results: not run in this session.
+
+## Humanoid Studio hub, Gesture Academy, Teach & Replay, ASL evaluation
+- New `/imitation` "Humanoid Studio": three activities, expandable diagnostics, unified recognition events; nav renamed; Overview links to it; delivery simulator unchanged and reachable.
+- `experiments/asl_pretrained/`: standalone pretrained ASL evaluation (not integrated; live ASL off; accuracy pending a human test). `GET /api/v1/asl/status` reports provenance.
+- Tests: backend 329 passed, frontend 160 passed; typecheck, lint, build clean. No retraining, frozen data untouched, nothing committed or pushed. Details and manual checklist: `docs/gestro_platform_report.md`.
+
+## ASL runtime integration, guided live test
+- `asl/` worker (Holistic + TFLite in the same offline AppContainer, own runtime profile), segmenter, `AslService`, `/api/v1/asl/{status,activate,deactivate}`, `recognition.asl` event; ASL replaces the hand detector only while its context is on. Eight approximate, text-based humanoid animations. STOP unchanged.
+- `scripts/guided_live_test.py` (5 static, 5 dynamic, 10 ASL; records outcome, confidence, latency, fps, rejected, wrong), `scripts/measure_pipeline.py`, `scripts/verify_asl_worker.py`. Backend 344, frontend 167 passed; build clean. Live accuracy: pending a person. See `docs/asl_runtime_integration.md`.
+
+## Frontend redesign (partial)
+Six-item navigation, Live Studio hub with four experiences, Library, Practice Lab, Teach unsaved-guard. See `docs/frontend_transformation_report.md` for status and open items.

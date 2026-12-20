@@ -31,7 +31,8 @@ ENGAGED = tuple(s for s in RobotState if s not in (*HALTED, RobotState.IDLE))
 
 Heading = Literal["up", "right", "down", "left"]
 Command = Literal["start", "pause", "resume_pause", "forward", "backward", "rotate", "rotate_left", "faster", "slower", "mute",
-                  "happy", "disappointed", "celebrate", "dance", "confirm", "attention", "greet", "home"]
+                  "happy", "disappointed", "celebrate", "dance", "confirm", "attention", "greet", "home", "pickup", "deliver",
+                  "walk_up", "walk_down", "walk_left", "walk_right"]
 
 
 class Position(BaseModel):
@@ -39,9 +40,56 @@ class Position(BaseModel):
     y: int = 0
 
 
+MissionState = Literal["ready", "navigate_to_pickup", "package_collected", "transporting", "delivery_completed"]
+
+
+class House(BaseModel):
+    number: int
+    x: int
+    y: int
+
+
+class DestinationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    house: Literal[1, 2, 3, 4]
+
+
+class MissionEvent(BaseModel):
+    """What the last pickup / delivery / blocked move did; `seq` changes with every one so the UI can flash it."""
+    kind: Literal["pickup", "deliver", "blocked", "stopped", "reset", "destination"]
+    ok: bool
+    message: str
+    seq: int
+
+
+class MissionStatus(BaseModel):
+    """The delivery mission. The backend owns it; the browser only draws it."""
+    state: MissionState = "ready"
+    package: Literal["at_pickup", "on_robot", "delivered"] = "at_pickup"
+    objective: str = ""
+    commands: int = 0  # accepted commands during the mission
+    blocked: int = 0  # moves refused by an obstacle or the edge
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    elapsed_s: float | None = None  # set when the delivery completes
+    can_pickup: bool = False
+    can_deliver: bool = False
+    pickup: Position
+    delivery: Position
+    pickup_radius: int = 1
+    grid: int = 2
+    obstacles: list[Position] = []
+    last_event: MissionEvent | None = None
+    destination: int = 3  # house number; `delivery` is its doorstep cell
+    houses: list[House] = []
+    selecting: bool = False  # no house chosen yet: finger counts choose one
+    preview: int | None = None  # the counted house, waiting for a thumbs up
+
+
 class LastAction(BaseModel):
     command: str
-    source: Literal["gesture", "button"]
+    source: Literal["gesture", "button", "dynamic_gesture"]
     gesture: str | None = None
     accepted: bool
     message: str  # why the robot did, or did not do, something
@@ -60,6 +108,7 @@ class RobotStatus(BaseModel):
     position: Position = Position()
     heading: Heading = "right"
     last_action: LastAction | None = None
+    mission: MissionStatus | None = None
 
 
 class RobotCommandResult(RobotStatus):

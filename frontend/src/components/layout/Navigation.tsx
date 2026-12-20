@@ -1,17 +1,9 @@
-import { ChartColumn, FlaskConical, Hand, House, Move, Settings, Video, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
+import { NAV_ITEMS } from "../../app/navigation";
 import { cx } from "../../lib/format";
 import { Tooltip } from "../ui/Tooltip";
 
-export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: "/", label: "Overview", icon: House },
-  { to: "/studio", label: "Live Studio", icon: Video },
-  { to: "/lab", label: "Testing Lab", icon: FlaskConical },
-  { to: "/robot", label: "Robot Controls", icon: Move },
-  { to: "/performance", label: "Model Performance", icon: ChartColumn },
-  { to: "/guide", label: "Gesture Guide", icon: Hand },
-  { to: "/settings", label: "Settings", icon: Settings },
-];
+export { NAV_ITEMS };
 
 /* `rail`: icons only between 1024 and 1279 px, with the name as tooltip. */
 export function Navigation({ rail, wide, onNavigate }:

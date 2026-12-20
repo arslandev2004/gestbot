@@ -1,14 +1,15 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
-import { Menu, Moon, Play, Sun, Video, X } from "lucide-react";
+import { Menu, Moon, Play, RefreshCw, Sun, Video, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import type { RouteHandle } from "../../app/router";
 import { findGesture } from "../../lib/gestures";
+import { backend } from "../../lib/backend/client";
 import { simulator } from "../../lib/mock/simulator";
 import { CameraBadge, CameraButtons } from "../../features/studio/Live";
 import { useStore } from "../../lib/stores/createStore";
-import { isLive, linkStore, sessionStore } from "../../lib/stores/stores";
+import { isLive, linkStore, sessionStore, systemStore } from "../../lib/stores/stores";
 import { Announcer } from "../feedback/Announcer";
 import { Toasts } from "../feedback/Toasts";
 import { StopButton } from "../robot/StopControls";
@@ -26,11 +27,50 @@ const Brand = ({ rail }: { rail?: boolean }) => (
   </p>
 );
 
+/* One connection, made automatically: tried on load and every few seconds for the first half minute. After that the
+   person gets a Retry button. Nothing here starts the camera. */
+function useAutoConnect() {
+  const state = useStore(linkStore, (l) => l.state);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (import.meta.env.MODE === "test" || state !== "off" || gaveUp) return undefined;
+    const started = Date.now();
+    const attempt = () => { void backend.connect(); };
+    attempt();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 30000) { clearInterval(timer); setGaveUp(true); return; }
+      if (linkStore.get().state === "off") attempt();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [state, gaveUp]);
+  return { gaveUp, retry: () => { setGaveUp(false); void backend.connect(); } };
+}
+
+function ConnectionStatus({ gaveUp, retry }: { gaveUp: boolean; retry: () => void }) {
+  const link = useStore(linkStore, (l) => l.state);
+  const session = useStore(sessionStore);
+  if (link === "connected") return <CameraBadgeIfActive />;
+  if (link === "reconnecting") return <StatusBadge tone="warning">Reconnecting…</StatusBadge>;
+  if (link === "connecting") return <StatusBadge tone="info">Connecting…</StatusBadge>;
+  return (
+    <>
+      <StatusBadge tone="off">{session === "off" ? "Offline demo" : `Offline demo ${session}`}</StatusBadge>
+      {gaveUp && <Button onClick={retry} className="min-h-8 px-2 text-xs"><RefreshCw aria-hidden className="size-4" /> Connect to Gestro engine</Button>}
+    </>
+  );
+}
+
+/* A camera chip only when the camera is doing something; "off" is the normal state and says nothing. */
+function CameraBadgeIfActive() {
+  const state = useStore(systemStore, (s) => s?.session.state ?? "off");
+  return state === "off" ? null : <CameraBadge />;
+}
+
 function usePageInfo() {
   const matches = useMatches();
   const { pathname } = useLocation();
   const handle = [...matches].reverse().find((m) => m.handle)?.handle as RouteHandle | undefined;
-  const gesture = pathname.startsWith("/guide/") ? findGesture(pathname.split("/")[2]) : undefined;
+  const gesture = pathname.startsWith("/library/") ? findGesture(pathname.split("/")[2]) : undefined;
   return { pathname, title: gesture?.name ?? handle?.title ?? "Gestro", parent: handle?.parent };
 }
 
@@ -39,10 +79,10 @@ export function AppShell() {
   const { dark, toggle } = useAppearance();
   const { stop } = useRobotActions();
   const session = useStore(sessionStore);
-  const link = useStore(linkStore, (l) => l.state);
   const live = useStore(linkStore, isLive);
   const wide = useMediaQuery("(min-width: 1280px)");
   const [menuOpen, setMenuOpen] = useState(false);
+  const connection = useAutoConnect();
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(pathname);
 
@@ -112,19 +152,7 @@ export function AppShell() {
             </div>
             {/* Below the title until there is room beside it. */}
             <div className="order-last flex w-full flex-wrap gap-2 lg:order-none lg:w-auto">
-              {live ? (
-                <>
-                  <StatusBadge tone={link === "connected" ? "ok" : "warning"}>
-                    {link === "connected" ? "Backend connected" : "Reconnecting"}
-                  </StatusBadge>
-                  <CameraBadge />
-                </>
-              ) : (
-                <>
-                  <StatusBadge tone="info">{session === "off" ? "Simulation mode" : `Simulation ${session}`}</StatusBadge>
-                  <StatusBadge tone="off">Camera not connected</StatusBadge>
-                </>
-              )}
+              <ConnectionStatus gaveUp={connection.gaveUp} retry={connection.retry} />
             </div>
             {/* On phones the bottom bar carries Stop. */}
             <div className="hidden md:block"><StopButton /></div>

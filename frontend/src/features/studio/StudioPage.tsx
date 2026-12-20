@@ -1,14 +1,19 @@
 import { PredictionHistory } from "../../components/history/PredictionHistory";
 import { CommandHistory } from "../../components/history/CommandHistory";
-import { RobotButtons } from "../../components/robot/RobotButtons";
-import { RobotStage } from "../../components/robot/RobotStage";
+import { DeliveryControls } from "../../components/robot/DeliveryControls";
+import { SimulationViewport } from "../../components/robot/SimulationViewport";
+import { StopButton } from "../../components/robot/StopControls";
+import { useRobotPose } from "../../components/robot/useRobotPose";
+import { renderStats } from "../../components/robot/three/renderStats";
 import { Panel } from "../../components/ui/Panel";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { useStore } from "../../lib/stores/createStore";
-import { isLive, linkStore, predictionHistoryStore } from "../../lib/stores/stores";
+import { isLive, linkStore, predictionHistoryStore, robotStore } from "../../lib/stores/stores";
 import { CameraPanel } from "./CameraPanel";
 import { ConnectPanel, LiveCameraPanel, LivePerformance } from "./Live";
+import { GestureControlSettings, InteractionStatus, MissionGuide } from "./GestureControl";
 import { Readout } from "./Readout";
+import { DestinationPicker, NowCard } from "./SidePanels";
 import { SimulatorPanel } from "./SimulatorPanel";
 
 function Performance() {
@@ -23,14 +28,36 @@ function Performance() {
   );
 }
 
+function RobotStatusCard() {
+  const { words } = useRobotPose();
+  const mission = useStore(robotStore, (r) => r.mission ?? null);
+  const carrying = mission?.package === "on_robot";
+  return (
+    <Panel title="Robot" aside={<StatusBadge tone={words.startsWith("Stopped") ? "error" : "info"}>{words}</StatusBadge>}>
+      <p className="mb-3 text-sm">Package: <strong data-testid="package-status">
+        {!mission ? "Mission needs the backend" : carrying ? "Carrying" : mission.package === "delivered" ? "Delivered" : "Waiting at pickup"}
+      </strong></p>
+      <StopButton className="w-full" />
+    </Panel>
+  );
+}
+
+function RenderMeasure() {
+  const stats = useStore(renderStats);
+  return (
+    <p className="text-sm" data-testid="render-stats">3D view: {stats
+      ? `${stats.fps} frames per second, ${stats.renderMs} ms to draw a frame, ${stats.calls} draw calls`
+      : "not measured"}</p>
+  );
+}
+
 export function Component() {
   const live = useStore(linkStore, isLive);
   return (
     <>
       {live ? (
         <p className="border-l-3 border-info py-1 pl-3 text-sm">
-          <strong>Live.</strong> The picture and results come from your camera through the local backend.
-          Hold a gesture briefly to make Joint act. The Stop gesture stops it at once; a Fist only pauses it, and OK continues.
+          <strong>Live.</strong> Joint walks while you hold a gesture and stops when you take your hand away. An open hand is the emergency stop.
         </p>
       ) : (
         <>
@@ -40,22 +67,38 @@ export function Component() {
           <ConnectPanel />
         </>
       )}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <div className="order-1 grid min-w-0">{live ? <LiveCameraPanel /> : <CameraPanel />}</div>
-        <div className="order-3 grid min-w-0 lg:order-2">
-          <Panel title="Virtual robot: Joint" aside={<StatusBadge tone="info">{live ? "Virtual" : "Simulated"}</StatusBadge>} flush>
-            <RobotStage className="flex-1" />
-            <RobotButtons />
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <Panel title="Neighborhood delivery" aside={<StatusBadge tone="info">{live ? "Virtual" : "Simulated"}</StatusBadge>} flush>
+          <SimulationViewport />
+          <DeliveryControls />
+        </Panel>
+        <div className="grid min-w-0 gap-4 md:max-lg:grid-cols-2">
+          {live ? <LiveCameraPanel compact /> : <CameraPanel />}
+          <Panel title="Your gesture">
+            <div className="grid gap-3">
+              <NowCard />
+              {live && <InteractionStatus />}
+            </div>
           </Panel>
+          <Panel title="Destination"><DestinationPicker /></Panel>
+          <RobotStatusCard />
+          <Panel title="What to do now"><MissionGuide /></Panel>
         </div>
-        <div className="order-2 min-w-0 lg:order-3 lg:col-span-2"><Readout /></div>
       </div>
       {!live && <SimulatorPanel />}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Recent events"><CommandHistory /></Panel>
-        <Panel title="Prediction history"><PredictionHistory /></Panel>
-      </div>
-      <Panel title="System performance">{live ? <LivePerformance /> : <Performance />}</Panel>
+      <details className="rounded-lg border border-line bg-surface" data-testid="diagnostics">
+        <summary className="px-4 py-3 font-semibold">Technical diagnostics</summary>
+        <div className="grid gap-4 border-t border-line p-4">
+          <RenderMeasure />
+          {live && <Panel title="Gesture settings"><GestureControlSettings /></Panel>}
+          <Readout />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Recent events"><CommandHistory /></Panel>
+            <Panel title="Prediction history"><PredictionHistory /></Panel>
+          </div>
+          <Panel title="System performance">{live ? <LivePerformance /> : <Performance />}</Panel>
+        </div>
+      </details>
     </>
   );
 }

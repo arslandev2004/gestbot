@@ -1,0 +1,15 @@
+{
+  "scope_version": "27-class-v1",
+  "date": "2026-12-18",
+  "status": "VERSIONED ADDENDUM to configs/dynamic_models.json. The frozen manifest and the original plan hash are NOT changed.",
+  "labels": "1..27 (class_01..class_27); no background label 0 in training",
+  "reason": "Task 15: the 544 DHG outside-annotation candidates are unverified and must not be supervised background examples. The original plan lists 28 labels (0..27) through experiment.plan()['labels'].",
+  "original_plan_hash": "015fc02bee7243a3",
+  "consequences": [
+    "Models are 27-way classifiers; confidence below a threshold means 'rejected'",
+    "Candidates are scored only, never fitted: R2 = share of candidate windows whose maximum class probability reaches the threshold",
+    "A candidate-based R2 result is not proof of real-world background rejection",
+    "Reporting uses labels 1..27; condition contracts and column sets are unchanged"
+  ],
+  "run_plan": "run_plan_hash = sha256(original plan hash + this scope + the schedule), written to each run's run.json"
+}

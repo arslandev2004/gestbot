@@ -35,6 +35,8 @@ class Prediction(BaseModel):
     handedness: Literal["Left", "Right"] | None = None
     hand_id: int | None = Field(None, ge=0, description="Position within the frame, not tracked")
     accepted: bool = False
+    finger_angle: float | None = Field(None, description="Degrees, 0 = the person's right, 90 = up; pointing hands only")
+    finger_direction: Literal["up", "down", "left", "right"] | None = None
     rejection_reason: Literal["below_threshold", "invalid_landmarks", "no_hand",
                               "detector_failed", "recognition_failed"] | None = None
 

@@ -1,0 +1,6 @@
+# Isolated environment for experiments/asl_pretrained only (Python 3.11). Gestro's own .venv is not touched.
+numpy<2
+opencv-python
+mediapipe==0.10.21
+ai-edge-litert
+psutil

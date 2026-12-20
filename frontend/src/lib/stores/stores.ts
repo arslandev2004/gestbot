@@ -1,4 +1,4 @@
-import type { Decision, Metrics, ModelInfo, Prediction, RobotStatus, SystemStatus } from "../../types/api";
+import type { AslRuntime, Decision, DynamicRecognition, Metrics, ModelInfo, Prediction, RobotStatus, SystemStatus } from "../../types/api";
 import { createStore } from "./createStore";
 
 export const HISTORY_LIMIT = 50;
@@ -34,12 +34,14 @@ export interface Link {
 }
 export const linkStore = createStore<Link>({ state: "off", error: null });
 export const metricsStore = createStore<Metrics | null>(null);
+export const aslStore = createStore<AslRuntime | null>(null);
+export const dynamicStore = createStore<DynamicRecognition | null>(null);
 
 export const isLive = (link: Link) => link.state === "connected" || link.state === "reconnecting";
 
 export function resetStores(): void {
   [robotStore, decisionStore, predictionStore, predictionHistoryStore, commandStore,
-    sessionStore, interpretationStore, systemStore, modelStore, manualOverrideStore, linkStore, metricsStore].forEach((store) => store.reset());
+    sessionStore, interpretationStore, systemStore, modelStore, manualOverrideStore, linkStore, metricsStore, dynamicStore, aslStore].forEach((store) => store.reset());
 }
 
 export function addCapped<Item>(list: Item[], ...items: Item[]): Item[] {

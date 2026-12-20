@@ -6,6 +6,7 @@ The camera session calls `process_hands` once per frame from its own thread.
 from __future__ import annotations
 
 import logging
+import time
 
 from app.api.websocket.manager import EventManager
 from app.core.logging import log
@@ -16,10 +17,25 @@ from app.schemas.robot import ENGAGED
 from app.schemas.system import RecognitionStatus
 from app.services.command_service import CommandService
 from app.services.model_service import ModelService
+from app.services.pointing import DirectionReader
+
+OBSERVE_S = 5.0  # a page asking to observe must keep asking; it can never leave gestures switched off
 
 # gesturecontrol.models.recognizer.Recognition.status -> public state
 STATES = {"gesture": RecognitionState.RECOGNIZED, "no_gesture": RecognitionState.NO_GESTURE,
           "uncertain": RecognitionState.UNCERTAIN, "invalid": RecognitionState.ERROR}
+
+
+def _with_pointing(prediction: Prediction, reading, mapping: dict) -> Prediction:
+    """A pointing finger in one of the four directions replaces the model's answer, except a Stop, which wins."""
+    if reading is None or (prediction.status == RecognitionState.RECOGNIZED and prediction.label in ("stop", "palm")):
+        return prediction
+    angle, direction, closeness = reading
+    seen = {"finger_angle": round(angle, 1), "finger_direction": direction}
+    if direction is None or f"point_{direction}" not in mapping:  # dead zone, or a direction with no use here
+        return prediction.model_copy(update=seen)
+    return prediction.model_copy(update={**seen, "status": RecognitionState.RECOGNIZED, "label": f"point_{direction}",
+                                         "score": closeness, "accepted": True, "rejection_reason": None})
 
 
 def _area(hand) -> float:
@@ -43,16 +59,32 @@ def to_prediction(result, hand_id: int) -> Prediction:
 
 class RecognitionService:
     def __init__(self, model: ModelService, commands: CommandService, events: EventManager,
-                 lab=None):
+                 lab=None, shadow=None):
         self.model, self.commands, self.events, self.lab = model, commands, events, lab
+        self.shadow = shadow  # dynamic recognition in shadow mode; observes only
+        self.directions = DirectionReader()
+        self._observe_until = 0.0
         self._results: list = []  # the recognizer's own results for the latest frame
         self.status = RecognitionStatus.INACTIVE  # set by the camera session
         self.decision: Decision | None = None  # about the latest frame
 
+    def observe(self, on: bool) -> None:
+        """While on, gestures are recognised and shown but drive nothing. The Stop gesture still stops a robot
+        that is doing something; the Stop button always works. Pointing is reported beside the model's answer."""
+        self._observe_until = time.monotonic() + OBSERVE_S if on else 0.0
+        self.commands.reset()
+
+    @property
+    def observing(self) -> bool:
+        return time.monotonic() < self._observe_until
+
     def process_hands(self, hands: list | None, width: int, height: int,
-                      publish: bool = True, captured: float | None = None) -> list[Prediction]:
+                      publish: bool = True, captured: float | None = None,
+                      number: int | None = None) -> list[Prediction]:
         """`hands` is None when detection failed, and empty when there is no hand."""
         self._results = []
+        if not hands:
+            self.directions.forget()  # tracking lost: no direction survives it
         if hands is None:
             predictions = [Prediction(status=RecognitionState.NOT_DETECTED,
                                       rejection_reason="detector_failed")]
@@ -63,11 +95,36 @@ class RecognitionService:
             predictions = self._classify(hands, width, height)
         if self.lab and self.lab.holds_gestures:
             self.decision = self._record(hands, predictions, captured)
+        elif self.observing:  # an open hand is often part of a gesture: it latches only a robot that is doing something
+            if self.commands.robot.status().state in ENGAGED:
+                for prediction in predictions:
+                    self.commands.handle(prediction)
+            self.decision = Decision(kind="neutral", message="Observing only: gestures do not move the delivery robot")
+        elif self.directions.capturing:  # calibrating: pointing must not drive the robot, Stop still works
+            for prediction in predictions:
+                self.commands.handle(prediction)
+            self.decision = Decision(kind="neutral", message="Calibrating your pointing")
         else:
             self.decision = self.commands.process(predictions)  # act first, tell the clients after
+        if self.shadow is not None:  # after the decision, so it can never delay or change it
+            self.shadow.observe(hands, width, height, predictions, captured, number)
         if publish:
             self.publish(predictions)
         return predictions
+
+    def shadow_start(self) -> None:
+        if self.shadow is not None:
+            try:
+                self.shadow.start()
+            except Exception:
+                log("dynamic_shadow_start_failed", logging.ERROR, exc_info=True)
+
+    def shadow_stop(self) -> None:
+        if self.shadow is not None:
+            try:
+                self.shadow.stop()
+            except Exception:
+                pass
 
     def _record(self, hands, predictions: list[Prediction], captured) -> Decision:
         """A guided test is open: the frame is recorded and does not drive the robot.
@@ -89,7 +146,10 @@ class RecognitionService:
         try:
             results = self.model.adapter().recognize(hands, width, height)
             self._results = list(results)
-            return [to_prediction(result, index) for index, result in enumerate(results)]
+            return [_with_pointing(to_prediction(result, index),
+                                   self.directions.read(index, hands[index], width, height),
+                                   {} if self.observing else self.commands.behaviour.mapping)
+                    for index, result in enumerate(results)]
         except Exception:
             log("recognition_failed", logging.ERROR, exc_info=True)
             robot = self.commands.robot

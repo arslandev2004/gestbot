@@ -110,23 +110,35 @@ def folder() -> Path:
     return Path(path.value)
 
 
-def provision() -> Path:
+# Each profile is its own private copy inside the same capability-less AppContainer. "asl" needs MediaPipe
+# Holistic (legacy solutions API), which the project environment's newer MediaPipe no longer ships.
+PROFILES = {
+    "hands": {"folder": "runtime", "packages": ".venv/Lib/site-packages",
+              "copy": {"src/gesturecontrol": "src/gesturecontrol", "configs": "configs",
+                       "assets/mediapipe": "assets/mediapipe"}},
+    "asl": {"folder": "runtime_asl", "packages": "experiments/asl_pretrained/.venv/Lib/site-packages",
+            "copy": {"src/gesturecontrol": "src/gesturecontrol", "experiments/asl_pretrained/model": "assets/asl"}},
+}
+
+
+def provision(profile: str = "hands") -> Path:
     """Copy what the isolated process needs. Safe to call again."""
-    home = folder() / "runtime"
+    spec = PROFILES[profile]
+    home = folder() / spec["folder"]
     ignore = shutil.ignore_patterns("__pycache__", "site-packages", "test", "tests", "tkinter")
     base = Path(sys.base_prefix)
     if not (home / "complete").exists():
         shutil.copytree(base, home / "python", ignore=ignore, dirs_exist_ok=True,
                         ignore_dangling_symlinks=True)
-        shutil.copytree(REPOSITORY / ".venv/Lib/site-packages", home / "packages",
+        shutil.copytree(REPOSITORY / spec["packages"], home / "packages",
                         ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
         (home / "complete").write_text("ok")
     # Project code, settings and model are refreshed every time.
-    for name in ("src/gesturecontrol", "configs", "assets/mediapipe"):
+    for source, name in spec["copy"].items():
         target = home / "project" / name
         shutil.rmtree(target, ignore_errors=True)
         skip = shutil.ignore_patterns("__pycache__", "same_person_links.json")
-        shutil.copytree(REPOSITORY / name, target, ignore=skip)
+        shutil.copytree(REPOSITORY / source, target, ignore=skip)
     (home / "temp").mkdir(exist_ok=True)
     return home
 
@@ -136,10 +148,10 @@ def remove() -> None:
     userenv.DeleteAppContainerProfile(PROFILE)
 
 
-def launch(arguments: list[str], stdin: int, stdout: int, stderr: int):
+def launch(arguments: list[str], stdin: int, stdout: int, stderr: int, profile: str = "hands"):
     """Start the copied Python in the container. The three arguments are file
     descriptors. Returns (process handle, process id)."""
-    home = provision()
+    home = provision(profile)
     _, kernel, _ = _libraries()
     capabilities = _SecurityCapabilities(_sid(), None, 0, 0)  # no capability: no network
 

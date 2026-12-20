@@ -65,9 +65,9 @@ afterEach(async () => {
 });
 
 async function open() {
-  const router = createMemoryRouter(routes, { initialEntries: ["/studio"] });
+  const router = createMemoryRouter(routes, { initialEntries: ["/studio/deliver"] });
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { level: 1, name: "Live Studio" });
+  await screen.findByRole("heading", { level: 1, name: "Package Delivery" }, { timeout: 10000 }); // the first open compiles the page
   return userEvent.setup();
 }
 
@@ -82,7 +82,7 @@ describe("live mode", () => {
     await connect(user);
     expect(await screen.findByText("The backend did not answer. Is it running?")).toBeTruthy();
     expect(events()).toHaveLength(0);
-    expect(screen.getByText("Simulation mode")).toBeTruthy();
+    expect(screen.getByText("Offline demo")).toBeTruthy();
   });
 
   it("connects without a token and shows live results", async () => {
@@ -93,11 +93,62 @@ describe("live mode", () => {
     push("recognition.prediction", { predictions: [prediction("like"), prediction("peace", { prediction_id: "2", handedness: "Right" })] });
     push("performance.metrics", { fps: 14.2, inference_ms: 31.5, processing_ms: 40, latency_ms: 55,
       preview_encode_ms: 6, frames_processed: 100, frames_skipped: 3 });
-    expect(screen.getByText("Backend connected")).toBeTruthy();
+    expect(screen.queryByText("Offline demo")).toBeNull(); // connected: one quiet header, no repeated "connected" chips
+    expect(screen.getAllByText("Camera on").length).toBeGreaterThan(0);
     expect(screen.getAllByText("14.2")).toHaveLength(2); // camera panel and performance
     expect(screen.getAllByText("31.5 ms").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     expect(screen.queryByText("Simulated input")).toBeNull();
+  });
+
+  it("shows the dynamic shadow result apart from the static one, with no command", async () => {
+    const user = await open();
+    await connect(user);
+    push("system.status", system("running"));
+    push("recognition.prediction", { predictions: [prediction("like")] });
+    push("recognition.dynamic", {
+      shadow: true, command_enabled: false, model: "loaded", route: "dynamic", route_reason: "completed",
+      movement: "moving", state: "accepted", class_id: 7, label: "class_07", confidence: 0.83, threshold: 0.647685,
+      age_s: 0.4, would_mask_static: true, segments: 1, accepted: 1,
+    });
+    expect(screen.getByTestId("static-heading").textContent).toContain("Static gesture (E8)");
+    expect(screen.getByTestId("dynamic-shadow-badge").textContent).toContain("never moves the robot");
+    expect(screen.getByTestId("dynamic-class").textContent).toBe("Class 07");
+    expect(screen.getByTestId("dynamic-confidence").textContent).toBe("83%");
+    expect(screen.getByTestId("dynamic-route").textContent).toContain("Dynamic gesture");
+    expect(screen.getByTestId("gesture").textContent).not.toContain("07"); // the static readout is unchanged
+    expect(screen.getByTestId("command").textContent).toBe("None");
+    expect(requests.some((r) => r.url.includes("/robot/") && r.method === "POST")).toBe(false);
+  });
+
+  it("clears the dynamic result when the session stops", async () => {
+    const user = await open();
+    await connect(user);
+    push("system.status", system("running"));
+    push("recognition.dynamic", {
+      shadow: true, command_enabled: false, model: "unavailable", route: "none", route_reason: null, movement: null,
+      state: "unavailable", class_id: null, label: null, confidence: null, threshold: null, age_s: null,
+      would_mask_static: false, segments: 0, accepted: 0,
+    });
+    expect(screen.getByTestId("dynamic-state").textContent).toContain("not available");
+    push("system.status", system("off"));
+    expect(screen.queryByTestId("dynamic-state")).toBeNull();
+  });
+
+  it("shows the measured camera FPS, processing FPS, latency and dropped frames, and nothing when absent", async () => {
+    const user = await open();
+    await connect(user);
+    push("system.status", system("running"));
+    push("performance.metrics", { fps: 17.9, inference_ms: 31.5, processing_ms: 40, latency_ms: 45.8,
+      preview_encode_ms: 6, frames_processed: 100, frames_skipped: 3, camera_fps: 30.6, dropped_percent: 37.1 });
+    expect(screen.getByTestId("camera-fps").textContent).toBe("30.6");
+    expect(screen.getByTestId("processing-fps").textContent).toBe("17.9");
+    expect(screen.getByTestId("latency").textContent).toBe("45.8 ms");
+    expect(screen.getByTestId("dropped").textContent).toBe("37.1%");
+    push("performance.metrics", { fps: 15, inference_ms: null, processing_ms: null, latency_ms: null,
+      preview_encode_ms: null, frames_processed: 120, frames_skipped: 3 }); // an older backend: no new fields
+    expect(screen.getByTestId("camera-fps").textContent).toBe("Not measured");
+    expect(screen.getByTestId("dropped").textContent).toBe("Not measured");
   });
 
   it("adds history only when the result changes", async () => {
@@ -120,7 +171,7 @@ describe("live mode", () => {
     act(() => events()[0]?.onclose?.({ code: 1006 }));
     expect(linkStore.get().state).toBe("reconnecting");
     expect(robotStore.get()).toMatchObject({ state: "disconnected", latched: true });
-    expect(screen.getAllByText("Camera state unknown").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reconnecting…").length).toBeGreaterThan(0);
   });
 
   it("goes back to simulation when the backend refuses the connection", async () => {

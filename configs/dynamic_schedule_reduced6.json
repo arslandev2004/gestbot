@@ -1,0 +1,16 @@
+{
+  "schedule": "reduced6-v1",
+  "approved": "2026-12-18, by the researcher (Task 15 approval message)",
+  "conditions": ["A", "B"],
+  "deferred": ["C", "D"],
+  "models": ["random_forest", "svm", "mlp"],
+  "outer": "leave-one-participant-out over all 13 training participants",
+  "inner": "GroupKFold(4) by participant for svm and mlp (unchanged from the preregistration)",
+  "random_forest": {"inner_search": false, "fixed": {"n_estimators": 300, "class_weight": "balanced", "max_depth": null, "min_samples_leaf": 1, "n_jobs": 1}},
+  "scope": "27-class-v1 (configs/dynamic_models_scope27.json): the 544 unverified candidates are scored, never fitted",
+  "threshold": "R2 then R3, ceilings 0.05 and 0.05 (configs/dynamic_models.json decision_note), from training out-of-fold predictions",
+  "model_selection": "highest mean outer macro F1; cells within one participant-bootstrap standard error prefer fewer columns, then lower latency (preregistration)",
+  "validation": "one complete comparison of the six cells, fitted on all 13 training participants; result files per cell; no second look",
+  "final_model": "the selected cell refitted on train + validation (17 participants) with the frozen configuration; no re-tuning, no new threshold",
+  "sealed_test": "not touched"
+}

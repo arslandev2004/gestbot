@@ -12,6 +12,7 @@ import {
   linkStore, metricsStore, predictionHistoryStore, predictionStore, systemStore,
 } from "../../lib/stores/stores";
 import { announce, notify } from "../../lib/stores/ui";
+import { CameraStatus } from "./CameraStatus";
 import type { SessionStatus } from "../../types/api";
 
 export const useSession = () => useStore(systemStore, (s) => s?.session ?? null);
@@ -131,7 +132,8 @@ function Waiting({ session }: { session: SessionStatus | null }) {
 const measured = (value: number | null | undefined, unit: string) =>
   value === null || value === undefined ? "Not measured" : `${value} ${unit}`;
 
-export function LiveCameraPanel() {
+/* `compact` (Live Studio) folds the measurements away under the picture. */
+export function LiveCameraPanel({ compact }: { compact?: boolean }) {
   const session = useSession();
   const running = session?.state === "running";
   const hands = useStore(predictionStore, (p) => p.filter((x) => x.label !== null).length);
@@ -141,15 +143,25 @@ export function LiveCameraPanel() {
       <div className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden bg-well text-on-well">
         <Waiting session={session} />
         <Preview running={running} />
+        <CameraStatus running={running} />
       </div>
-      <dl className="grid grid-cols-3 gap-2 px-4 py-3 text-sm">
+      <details open={!compact} className="text-sm">
+      <summary className={compact ? "px-4 py-2 text-muted" : "sr-only"}>Camera measurements</summary>
+      <dl className={`grid grid-cols-2 gap-2 px-4 py-3 ${compact ? "" : "sm:grid-cols-3"}`}>
         <div><dt className="text-muted">Hands detected</dt>
           <dd className="font-medium tabular-nums">{running ? hands : "—"}</dd></div>
-        <div><dt className="text-muted">Frames per second</dt>
-          <dd className="font-medium tabular-nums">{metrics ? metrics.fps : "Not measured"}</dd></div>
-        <div><dt className="text-muted">Inference latency</dt>
+        <div><dt className="text-muted">Camera FPS</dt>
+          <dd className="font-medium tabular-nums" data-testid="camera-fps">{metrics?.camera_fps ?? "Not measured"}</dd></div>
+        <div><dt className="text-muted">Processing FPS</dt>
+          <dd className="font-medium tabular-nums" data-testid="processing-fps">{metrics ? metrics.fps : "Not measured"}</dd></div>
+        <div><dt className="text-muted">Latency (capture to result)</dt>
+          <dd className="font-medium tabular-nums" data-testid="latency">{measured(metrics?.latency_ms, "ms")}</dd></div>
+        <div><dt className="text-muted">Dropped frames</dt>
+          <dd className="font-medium tabular-nums" data-testid="dropped">{metrics?.dropped_percent == null ? "Not measured" : `${metrics.dropped_percent}%`}</dd></div>
+        <div><dt className="text-muted">Hand detection time</dt>
           <dd className="font-medium tabular-nums">{measured(metrics?.inference_ms, "ms")}</dd></div>
       </dl>
+      </details>
       <div className="flex flex-wrap justify-between gap-2 border-t border-line px-4 py-3">
         <CameraButtons />
         <Button variant="quiet" onClick={() => void backend.disconnect()}><LogOut aria-hidden /> Disconnect</Button>
@@ -163,11 +175,13 @@ export function LivePerformance() {
   const count = useStore(predictionHistoryStore, (h) => h.length);
   return (
     <Facts items={[
+      ["Camera frames per second", metrics?.camera_fps ?? "Not measured"],
       ["Frames processed per second", metrics ? metrics.fps : "Not measured"],
       ["Hand detection (MediaPipe)", measured(metrics?.inference_ms, "ms")],
       ["Processing one frame", measured(metrics?.processing_ms, "ms")],
       ["Capture to result", measured(metrics?.latency_ms, "ms")],
-      ["Frames skipped to stay current", metrics ? metrics.frames_skipped : "Not measured"],
+      ["Frames skipped to stay current (total)", metrics ? metrics.frames_skipped : "Not measured"],
+      ["Dropped in the last second", metrics?.dropped_percent == null ? "Not measured" : `${metrics.dropped_percent}%`],
       ["Changes kept in history", `${count} of 50`],
     ]} />
   );

@@ -6,11 +6,11 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/app/router";
 import { backend } from "../src/lib/backend/client";
-import { GESTURES } from "../src/lib/gestures";
+import { ALL_GESTURES } from "../src/lib/gestures";
 import { linkStore, robotStore } from "../src/lib/stores/stores";
 import type { GuidedState, LabTrial, Summary } from "../src/types/lab";
 
-const SLOW = { timeout: 5000 };
+const SLOW = { timeout: 12000 };
 const sent: { method: string; path: string; body: unknown }[] = [];
 let guided: GuidedState;
 let summary: Partial<Summary>;
@@ -58,28 +58,30 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+const LAB_URL: Record<string, string> = { guided: "/practice?section=guided", results: "/practice?section=results" };
+
 async function open(mode: string, connected = true) {
   if (connected) {
     await backend.connect();
     act(() => linkStore.set({ state: "connected", error: null }));
   }
-  const router = createMemoryRouter(routes, { initialEntries: [`/lab?mode=${mode}`] });
+  const router = createMemoryRouter(routes, { initialEntries: [LAB_URL[mode] ?? `/practice?section=advanced&mode=${mode}`] });
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { level: 1, name: "Testing Lab" }, SLOW);
+  await screen.findByRole("heading", { level: 1, name: "Practice Lab" }, SLOW);
   return userEvent.setup();
 }
 
 describe("testing lab", () => {
-  it("offers all 18 actions without recognition and runs one", async () => {
+  it("offers every gesture action without recognition and runs one", async () => {
     const user = await open("manual", false);
-    const actions = GESTURES.filter((g) => g.command);
-    expect(actions).toHaveLength(18);
+    const actions = ALL_GESTURES.filter((g) => g.command);
+    expect(actions).toHaveLength(6);
     for (const g of actions) {
       expect(screen.getByRole("button", { name: new RegExp(`Gesture: ${g.name.replace(/[()]/g, "\\$&")}$`) }))
         .toBeTruthy();
     }
-    await user.click(screen.getByRole("button", { name: /Dance\s*Gesture: Rock/ }));
-    expect(robotStore.get().state).toBe("dancing");
+    await user.click(screen.getByRole("button", { name: /Go forward\s*Gesture: Like/ }));
+    expect(robotStore.get().state).toBe("moving");
     await user.click(screen.getByRole("button", { name: /Stop\s*Gesture: Stop$/ }));
     expect(robotStore.get().state).toBe("stopped");
   }, 30_000);

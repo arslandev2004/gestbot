@@ -14,8 +14,10 @@ from contextlib import nullcontext
 import numpy as np
 import pytest
 
+from app.core.behaviour import load_behaviour
+from app.schemas import lab as lab_schema
 from app.schemas.lab import GuidedSetup
-from app.services import dataset_service, lab_metrics
+from app.services import command_service, dataset_service, lab_metrics, lab_service, robot_state_service
 from app.services.lab_service import LabService, build_trials
 from app.services.model_service import ModelService
 from backend.tests.conftest import FakeRecognizer, FakeResult, make_client
@@ -44,6 +46,17 @@ EXPECTED = {
     "peace": ("celebrate", {"state": "celebrating"}),
     "rock": ("dance", {"state": "dancing"}),
 }
+
+
+@pytest.fixture(autouse=True)
+def every_command(monkeypatch):
+    """The Lab's logic is tested with one gesture per command, whichever subset the app currently uses."""
+    real = load_behaviour()
+    behaviour = real.model_copy(update={
+        "mapping": {**{label: command for label, (command, _) in EXPECTED.items()}, "no_gesture": None},
+        "instant_stop": frozenset({"stop"}), "hold_to_repeat": frozenset(), "flicker_ms": 0})
+    for module in (lab_metrics, lab_schema, lab_service, command_service, robot_state_service):
+        monkeypatch.setattr(module, "load_behaviour", lambda *_: behaviour)
 
 
 def hand(label: str, score: float = 0.95, side: str = "Right") -> FakeResult:

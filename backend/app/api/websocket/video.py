@@ -18,7 +18,7 @@ from app.api.websocket.events import MAX_MESSAGE
 from app.dependencies import Services
 
 router = APIRouter()
-MIN_INTERVAL = 1 / 15  # preview frames per second, at most
+MIN_INTERVAL = 1 / 24  # preview frames per second, at most
 IDLE_AFTER = 1.0
 
 

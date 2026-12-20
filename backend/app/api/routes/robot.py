@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from app.dependencies import Services, get_services
 from app.schemas.common import ErrorResponse
 from app.schemas.events import EventType
-from app.schemas.robot import RobotCommandRequest, RobotCommandResult, RobotStatus
+from app.schemas.robot import DestinationRequest, RobotCommandRequest, RobotCommandResult, RobotStatus
 
 router = APIRouter(prefix="/robot", tags=["robot"])
 
@@ -34,6 +34,13 @@ async def resume(services: Services = Depends(get_services)) -> RobotCommandResu
     return result(services, "resume", services.robot.resume())
 
 
+@router.post("/reset", response_model=RobotCommandResult, summary="Back to the start position (refused while stopped)",
+             responses={409: {"model": ErrorResponse}})
+async def reset(services: Services = Depends(get_services)) -> RobotCommandResult:
+    changed = services.robot.reset()
+    return RobotCommandResult(**services.robot.status().model_dump(), changed=changed)
+
+
 @router.post("/command", response_model=RobotCommandResult,
              summary="A button on screen. Refused while stopped (see last_action)")
 async def command(request: RobotCommandRequest,
@@ -43,3 +50,11 @@ async def command(request: RobotCommandRequest,
         services.events.publish(EventType.ROBOT_COMMAND,
                                 {"command": request.command, "source": "user"})
     return RobotCommandResult(**services.robot.status().model_dump(), changed=done)
+
+
+@router.post("/destination", response_model=RobotCommandResult, summary="Choose the delivery house (does not move the robot)",
+             responses={409: {"model": ErrorResponse}})
+async def destination(request: DestinationRequest,
+                      services: Services = Depends(get_services)) -> RobotCommandResult:
+    changed = services.robot.set_destination(request.house)
+    return RobotCommandResult(**services.robot.status().model_dump(), changed=changed)

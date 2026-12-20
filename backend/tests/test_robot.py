@@ -91,7 +91,7 @@ def test_stop_and_resume_endpoints(client):
     assert refused.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
 
-@pytest.mark.parametrize("label, stops", [("stop", True), ("palm", False),
+@pytest.mark.parametrize("label, stops", [("stop", True), ("palm", True),
                                           ("stop_inverted", False), ("like", False)])
 def test_one_accepted_frame_of_stop_or_palm_stops(client, services, label, stops):
     services.model._adapter = FakeRecognizer([FakeResult(label=label)])
@@ -148,3 +148,18 @@ def test_a_recognition_failure_never_resumes(before, after):
 def test_contradictory_predictions_are_impossible(fields):
     with pytest.raises(ValidationError):
         Prediction(**fields)
+
+
+def test_reset_returns_to_the_start_but_never_releases_a_stop(client):
+    client.post("/api/v1/robot/command", json={"command": "start"})
+    client.post("/api/v1/robot/command", json={"command": "rotate"})
+    moved = client.get("/api/v1/robot/state").json()
+    assert moved["heading"] == "down"
+    done = client.post("/api/v1/robot/reset")
+    assert done.status_code == 200 and done.json()["state"] == "idle"
+    after = client.get("/api/v1/robot/state").json()
+    assert after["heading"] == "right" and after["position"] == {"x": 0, "y": 0} and after["action"] is None
+    client.post("/api/v1/robot/stop")
+    refused = client.post("/api/v1/robot/reset")
+    assert refused.status_code == 409
+    assert client.get("/api/v1/robot/state").json()["state"] == "stopped"  # still stopped

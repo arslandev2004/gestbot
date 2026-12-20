@@ -66,7 +66,7 @@ export function ManualSimulation() {
             </fieldset>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="primary"><Play aria-hidden /> Run trial</Button>
-              <ButtonLink to={`/guide/${expected}`}>How to make it</ButtonLink>
+              <ButtonLink to={`/library/${expected}`}>How to make it</ButtonLink>
             </div>
           </form>
         </Panel>

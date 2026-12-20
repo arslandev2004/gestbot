@@ -9,8 +9,8 @@ export const isEngaged = (state: RobotState) => state !== "idle" && !HALTED.incl
 const HEADINGS: readonly Heading[] = ["up", "right", "down", "left"]; // clockwise
 const STEPS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] } as const;
 export const GRID = 2;
-export const MOVE_MS = [2400, 1600, 1000] as const;
-export const ROTATE_MS = [1500, 1000, 700] as const;
+export const MOVE_MS = [1100, 750, 500] as const;
+export const ROTATE_MS = [900, 650, 500] as const;
 export const IDLE_AFTER_MS = 5000;
 
 const EXPRESSIONS = {
@@ -65,6 +65,7 @@ export function apply(status: RobotStatus,
     return { done: true, message: `Turned to face ${heading}`, duration: ROTATE_MS[level] ?? ROTATE_MS[1],
       change: { state: "rotating", action: command, heading } };
   }
+  if (command === "pickup" || command === "deliver") return refused(`${name} needs the connected backend`);
   const [state, duration] = EXPRESSIONS[command];
   return { done: true, message: name, duration, change: { state, action: command } };
 }

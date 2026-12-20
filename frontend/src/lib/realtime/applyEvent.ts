@@ -1,7 +1,7 @@
 import { COMMAND_NAMES, type RobotCommand } from "../gestures";
 import { SCHEMA_VERSION, type ServerEvent } from "../../types/api";
 import {
-  addCapped, commandStore, decisionStore, metricsStore, modelStore, predictionHistoryStore, predictionStore, robotStore,
+  addCapped, aslStore, commandStore, decisionStore, dynamicStore, metricsStore, modelStore, predictionHistoryStore, predictionStore, robotStore,
   systemStore,
 } from "../stores/stores";
 
@@ -30,12 +30,19 @@ export function createEventApplier(options: { onlyChanges?: boolean } = {}): (ev
         }
         break;
       }
+      case "recognition.asl":
+        aslStore.set(event.payload);
+        break;
+      case "recognition.dynamic":
+        dynamicStore.set(event.payload);
+        break;
       case "system.status":
         systemStore.set(event.payload);
         if (event.payload.session.state !== "running") {
           predictionStore.set([]); // never leave an old result on screen
           decisionStore.reset();
           metricsStore.set(null);
+          dynamicStore.set(null);
           lastSeen = "";
         }
         break;

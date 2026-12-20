@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" role="img" aria-label="Hand making the I love you sign">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcebf1"/><stop offset="1" stop-color="#bcd5df"/></linearGradient>
+<linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="70" y1="40" x2="280" y2="300"><stop offset="0" stop-color="#f7d4b2"/><stop offset="1" stop-color="#e0aa82"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="400" height="320" fill="url(#bg)"/>
+<rect width="400" height="320" fill="url(#glow)"/>
+<ellipse cx="205" cy="312" rx="95" ry="10" fill="#1d3a46" opacity=".16"/>
+<g><line x1="166" y1="170" x2="166" y2="70" stroke="#8a5a3c" stroke-width="40" stroke-linecap="round"/><line x1="258" y1="178" x2="270" y2="92" stroke="#8a5a3c" stroke-width="36" stroke-linecap="round"/><line x1="150" y1="235" x2="72" y2="168" stroke="#8a5a3c" stroke-width="42" stroke-linecap="round"/><line x1="202" y1="178" x2="202" y2="140" stroke="#8a5a3c" stroke-width="40" stroke-linecap="round"/><line x1="234" y1="180" x2="234" y2="146" stroke="#8a5a3c" stroke-width="38" stroke-linecap="round"/><rect x="138" y="150" width="136" height="120" rx="44" fill="#8a5a3c" stroke="#8a5a3c" stroke-width="6"/><rect x="164" y="250" width="86" height="80" rx="10" fill="#8a5a3c" stroke="#8a5a3c" stroke-width="6"/></g>
+<g><line x1="166" y1="170" x2="166" y2="70" stroke="url(#sk)" stroke-width="34" stroke-linecap="round"/><line x1="258" y1="178" x2="270" y2="92" stroke="url(#sk)" stroke-width="30" stroke-linecap="round"/><line x1="150" y1="235" x2="72" y2="168" stroke="url(#sk)" stroke-width="36" stroke-linecap="round"/><line x1="202" y1="178" x2="202" y2="140" stroke="url(#sk)" stroke-width="34" stroke-linecap="round"/><line x1="234" y1="180" x2="234" y2="146" stroke="url(#sk)" stroke-width="32" stroke-linecap="round"/><rect x="138" y="150" width="136" height="120" rx="44" fill="url(#sk)" stroke="url(#sk)" stroke-width="0"/><rect x="164" y="250" width="86" height="80" rx="10" fill="url(#sk)" stroke="url(#sk)" stroke-width="0"/></g>
+<rect x="146" y="262" width="118" height="70" rx="8" fill="#1c6e63"/>
+<rect x="146" y="262" width="118" height="9" fill="#2a8c7e"/>
+<g fill="none" stroke="#8a5a3c" stroke-width="3" stroke-linecap="round" opacity=".55">
+<path d="M186 150 Q202 134 218 150"/><path d="M219 154 Q234 140 249 154"/>
+<path d="M150 188 Q160 196 176 190"/>
+</g>
+<g fill="#fff6ee" opacity=".7">
+<rect x="156" y="62" width="20" height="26" rx="10"/><rect x="259" y="82" width="17" height="22" rx="8.5" transform="rotate(8 267 93)"/>
+<ellipse cx="68" cy="160" rx="13" ry="10" transform="rotate(-48 68 160)"/>
+</g>
+<g fill="none" stroke="#1c6e63" stroke-width="5" stroke-linecap="round" opacity=".5">
+<path d="M312 70 q22 18 6 46"/><path d="M330 56 q34 30 8 78"/>
+</g>
+</svg>

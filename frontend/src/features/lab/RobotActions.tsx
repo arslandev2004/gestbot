@@ -7,17 +7,17 @@ import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { backend } from "../../lib/backend/client";
-import { COMMAND_NAMES, GESTURES } from "../../lib/gestures";
+import { COMMAND_NAMES, ALL_GESTURES } from "../../lib/gestures";
 import { useStore } from "../../lib/stores/createStore";
 import { isLive, linkStore, robotStore } from "../../lib/stores/stores";
 import { notify } from "../../lib/stores/ui";
 import type { Verification } from "../../types/lab";
 import { ResultsTable, Verdict, type Column } from "./shared";
 
-const ACTIONS = GESTURES.flatMap((g) => (g.command ? [{ command: g.command, gesture: g.name }] : []));
+const ACTIONS = ALL_GESTURES.flatMap((g) => (g.command ? [{ command: g.command, gesture: g.name }] : []));
 
 const COLUMNS: Column<Verification>[] = [
-  { title: "Gesture", cell: (r) => GESTURES.find((g) => g.label === r.gesture)?.name, sort: (r) => r.gesture },
+  { title: "Gesture", cell: (r) => ALL_GESTURES.find((g) => g.label === r.gesture)?.name, sort: (r) => r.gesture },
   { title: "Command", cell: (r) => COMMAND_NAMES[r.command as keyof typeof COMMAND_NAMES] },
   { title: "Times issued", cell: (r) => r.times_issued },
   { title: "Robot state", cell: (r) => `${r.state_before} → ${r.state_after}` },

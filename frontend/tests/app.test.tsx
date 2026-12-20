@@ -9,30 +9,61 @@ import { robotStore } from "../src/lib/stores/stores";
 async function open(path: string, heading: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { level: 1, name: heading });
+  await screen.findByRole("heading", { level: 1, name: heading }, { timeout: 10000 });
   return { user: userEvent.setup(), router };
 }
 
 const SCREENS = [
-  ["/", "Overview"], ["/studio", "Live Studio"], ["/lab", "Testing Lab"], ["/robot", "Robot Controls"],
-  ["/performance", "Model Performance"], ["/guide", "Gesture Guide"], ["/settings", "Settings"],
+  ["/", "Overview"], ["/studio", "Live Studio"], ["/studio/teaching", "Robot Teaching"], ["/studio/deliver", "Package Delivery"],
+  ["/studio/signs", "ASL Recognition"], ["/library", "Gesture Library"],
+  ["/practice", "Practice Lab"], ["/robot", "Robot Controls"], ["/settings", "Settings"],
 ] as const;
+const NAV = ["Overview", "Live Studio", "Gesture Library", "Practice Lab", "Robot Controls", "Settings"];
 
 describe("application", () => {
   it.each(SCREENS)("shows %s with a stop button and the simulation label", async (path, title) => {
     await open(path, title);
     expect(screen.getAllByRole("button", { name: /stop robot/i }).length).toBeGreaterThan(0);
-    expect(screen.getByText("Simulation mode")).toBeTruthy();
+    expect(screen.getByText("Offline demo")).toBeTruthy();
   });
 
   it("navigates through every destination and moves focus to the title", async () => {
     const { user } = await open("/", "Overview");
-    for (const [, title] of SCREENS.slice(1)) {
+    for (const title of NAV.slice(1)) {
       await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: title }));
       const heading = await screen.findByRole("heading", { level: 1, name: title });
       expect(document.activeElement).toBe(heading);
       expect(document.title).toBe(`${title} · Gestro`);
     }
+  });
+
+  it("has exactly six sidebar destinations", async () => {
+    await open("/", "Overview");
+    const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((a) => a.textContent);
+    expect(links).toEqual(NAV);
+  });
+
+  it.each([
+    ["/imitation", "Robot Teaching"], ["/imitation?activity=teach", "Robot Teaching"], ["/imitation?activity=asl", "ASL Recognition"],
+    ["/studio/mirror", "Robot Teaching"], ["/studio/teach", "Robot Teaching"],
+    ["/imitation?activity=academy", "Gesture Library"], ["/guide", "Gesture Library"], ["/lab", "Practice Lab"], ["/performance", "Practice Lab"],
+  ] as const)("old address %s still works and lands on %s", async (path, title) => {
+    await open(path, title);
+  });
+
+  it("the Live Studio hub offers the three experiences with working links", async () => {
+    await open("/studio", "Live Studio");
+    const list = screen.getByRole("list", { name: "Experiences" });
+    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
+      ["/studio/deliver", "/studio/teaching", "/studio/signs"]);
+  });
+
+  it("Robot Teaching switches between its two modes", async () => {
+    const { user, router } = await open("/studio/teaching", "Robot Teaching");
+    expect(screen.getByRole("tab", { name: "Live Imitation", selected: true })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Teach & Replay" }));
+    expect(await screen.findByTestId("rec-start", undefined, { timeout: 10000 })).toBeTruthy();
+    expect(router.state.location.search).toBe("?mode=teach");
   });
 
   it("shows a message for an unknown address and an unknown gesture", async () => {
@@ -52,13 +83,13 @@ describe("application", () => {
   });
 
   it("runs a simulated session in Live Studio", async () => {
-    const { user } = await open("/studio?gesture=peace", "Live Studio");
+    const { user } = await open("/studio/deliver?gesture=like", "Package Delivery");
     const send = screen.getByRole("button", { name: /send gesture/i });
     expect(send).toHaveProperty("disabled", true);
     await user.click(screen.getAllByRole("button", { name: /start simulation/i }).at(0) as HTMLElement);
     await user.click(send);
-    expect(screen.getByTestId("gesture").textContent).toBe("Peace");
-    expect(screen.getByTestId("command").textContent).toBe("Celebrate");
+    expect(screen.getByTestId("gesture").textContent).toBe("Like");
+    expect(screen.getByTestId("command").textContent).toBe("Go forward");
     await user.selectOptions(screen.getByLabelText("Gesture"), "stop");
     await user.click(send);
     expect(robotStore.get().state).toBe("stopped");
@@ -66,7 +97,7 @@ describe("application", () => {
   });
 
   it("records a lab trial and asks before clearing", async () => {
-    const { user } = await open("/lab", "Testing Lab");
+    const { user } = await open("/practice?section=advanced&mode=manual", "Practice Lab");
     await user.click(screen.getByRole("button", { name: "Run trial" }));
     expect(screen.getByTestId("count-correct").textContent).toBe("1");
     await user.click(screen.getByRole("button", { name: "Clear session" }));
@@ -79,12 +110,12 @@ describe("application", () => {
   });
 
   it("filters the gesture guide and opens a gesture", async () => {
-    const { user } = await open("/guide", "Gesture Guide");
-    expect(screen.getByText("19 of 19 shown")).toBeTruthy();
+    const { user } = await open("/library", "Gesture Library");
+    expect(screen.getByText("21 of 21 shown")).toBeTruthy();
     await user.type(screen.getByRole("searchbox"), "turn");
-    expect(screen.getByText("3 of 19 shown")).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: /Two up(?!,).*Turn right/ }));
-    await screen.findByRole("heading", { level: 1, name: "Two up" });
+    expect(screen.getByText("2 of 21 shown")).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: /Point right.*Turn right/ }));
+    await screen.findByRole("heading", { level: 1, name: "Point right" });
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
   });
 

@@ -229,6 +229,7 @@ def test_stop_gesture_latches_through_the_session(hands):
             assert len(seen["recognition.prediction"]["predictions"]) == hands
             assert seen["performance.metrics"]["fps"] > 0
             assert seen["performance.metrics"]["inference_ms"] == 12.5
+            assert "camera_fps" in seen["performance.metrics"] and "dropped_percent" in seen["performance.metrics"]
             assert robot(client)["state"] == "stopped"
             # The gesture is still in view: Resume releases, the next frame stops again.
             client.post(f"{BASE}/robot/resume")

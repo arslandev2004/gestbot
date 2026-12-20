@@ -17,6 +17,8 @@ class EventType(StrEnum):
     SYSTEM_STATUS = "system.status"
     MODEL_STATUS = "model.status"
     PREDICTION = "recognition.prediction"
+    DYNAMIC = "recognition.dynamic"
+    ASL = "recognition.asl"
     ROBOT_STATE = "robot.state"
     ROBOT_COMMAND = "robot.command"
     METRICS = "performance.metrics"
@@ -24,7 +26,7 @@ class EventType(StrEnum):
 
 
 # For these only the newest message matters, so a slow client skips old ones.
-LATEST_ONLY = frozenset({EventType.PREDICTION, EventType.METRICS})
+LATEST_ONLY = frozenset({EventType.PREDICTION, EventType.DYNAMIC, EventType.ASL, EventType.METRICS})
 
 
 class Event(BaseModel):

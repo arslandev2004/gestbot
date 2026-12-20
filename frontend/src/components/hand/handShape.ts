@@ -10,6 +10,7 @@ interface Shape {
   spread?: [number, number, number, number]; // degrees from vertical
   back?: boolean;
   flip?: boolean; // pointing down
+  turn?: 1 | -1; // lying on its side: 1 points right, -1 left
 }
 
 const TOGETHER: [number, number, number, number] = [-2, 0, 2, 4];
@@ -29,6 +30,8 @@ export const SHAPES: Record<string, Shape> = {
   palm: { fingers: ["up", "up", "up", "up"], thumb: "out", spread: APART },
   peace: { fingers: ["up", "up", "down", "down"], thumb: "in", spread: V },
   peace_inverted: { fingers: ["up", "up", "down", "down"], thumb: "in", spread: V, back: true },
+  point_left: { fingers: ["up", "down", "down", "down"], thumb: "in", turn: -1 },
+  point_right: { fingers: ["up", "down", "down", "down"], thumb: "in", turn: 1 },
   rock: { fingers: ["up", "down", "down", "up"], thumb: "in", spread: [-12, 0, 0, 16] },
   stop: { fingers: ["up", "up", "up", "up"], thumb: "rest", spread: TOGETHER },
   stop_inverted: { fingers: ["up", "up", "up", "up"], thumb: "rest", spread: TOGETHER, back: true },
@@ -62,5 +65,7 @@ export function handPoints(label: string): Point[] {
   });
   if (shape.thumb === "pinch") fingers[0]?.splice(1, 3, [58, 90], [48, 94], [52, 104]);
   const points: Point[] = [WRIST, ...THUMBS[shape.thumb], ...fingers.flat()];
+  const turn = shape.turn;
+  if (turn) return points.map(([x, y]) => [100 - turn * (y - 115), 115 + turn * (x - 100)]);
   return points.map(([x, y]) => [shape.back ? 200 - x : x, shape.flip ? 230 - y : y]);
 }

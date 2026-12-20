@@ -16,9 +16,7 @@ const started = () => {
 };
 
 describe("simulated gestures", () => {
-  it.each([["one", "moving"], ["two_up", "rotating"], ["palm", "greeting"], ["like", "happy"],
-    ["dislike", "disappointed"], ["peace", "celebrating"], ["rock", "dancing"], ["call", "attention"],
-    ["three2", "active"]])(
+  it.each([["like", "moving"], ["dislike", "moving"], ["point_right", "rotating"], ["point_left", "rotating"]])(
     "%s makes the robot %s, then it ends and goes idle", (label, state) => {
       vi.useFakeTimers();
       started().showHands([hand(label)]);
@@ -31,54 +29,54 @@ describe("simulated gestures", () => {
 
   it("moves one step, rotates, and stays inside the area", () => {
     const simulator = started();
-    for (let i = 0; i < 3; i++) simulator.showHands([hand("one")]);
+    for (let i = 0; i < 3; i++) simulator.showHands([hand("like")]);
     expect(robotStore.get().position).toEqual({ x: 2, y: 0 });
     expect(robotStore.get().last_action?.message).toContain("edge");
-    simulator.showHands([hand("two_up")]);
-    simulator.showHands([hand("one")]);
+    simulator.showHands([hand("point_right")]);
+    simulator.showHands([hand("like")]);
     expect(robotStore.get()).toMatchObject({ heading: "down", position: { x: 2, y: 1 } });
   });
 
   it("steps backward without turning, and rotates left", () => {
     const simulator = started();
-    simulator.showHands([hand("peace_inverted")]);
+    simulator.showHands([hand("dislike")]);
     expect(robotStore.get()).toMatchObject({ heading: "right", position: { x: -1, y: 0 } });
-    simulator.showHands([hand("two_up_inverted")]);
+    simulator.showHands([hand("point_left")]);
     expect(robotStore.get().heading).toBe("up");
   });
 
   it("changes speed within limits and toggles mute", () => {
     const simulator = started();
-    for (let i = 0; i < 3; i++) simulator.showHands([hand("four")]);
+    for (let i = 0; i < 3; i++) simulator.command("faster", "test");
     expect(robotStore.get().speed).toBe(3);
-    for (let i = 0; i < 4; i++) simulator.showHands([hand("three")]);
+    for (let i = 0; i < 4; i++) simulator.command("slower", "test");
     expect(robotStore.get().speed).toBe(1);
-    simulator.showHands([hand("mute")]);
+    simulator.command("mute", "test");
     expect(robotStore.get().muted).toBe(true);
   });
 
-  it("pauses with a fist and continues with ok", () => {
+  it("pauses and continues", () => {
     const simulator = started();
-    simulator.showHands([hand("rock")]);
-    simulator.showHands([hand("fist")]);
+    simulator.command("dance", "test");
+    simulator.command("pause", "test");
     simulator.showHands([hand("like")]);
     expect(robotStore.get().state).toBe("paused");
-    simulator.showHands([hand("ok")]);
+    simulator.command("resume_pause", "test");
     expect(robotStore.get().state).toBe("dancing");
   });
 
   it("returns to the centre", () => {
     const simulator = started();
-    simulator.showHands([hand("one")]);
-    simulator.showHands([hand("stop_inverted")]);
+    simulator.showHands([hand("like")]);
+    simulator.command("home", "test");
     expect(robotStore.get().position).toEqual({ x: 0, y: 0 });
   });
 });
 
 describe("simulated safety behaviour", () => {
-  it.each(["stop"])("%s stops and latches", (label) => {
+  it.each(["stop", "palm"])("%s stops and latches", (label) => {
     const simulator = started();
-    simulator.showHands([hand("one")]);
+    simulator.showHands([hand("like")]);
     simulator.showHands([hand(label)]);
     expect(robotStore.get()).toMatchObject({ state: "stopped", latched: true, action: null });
   });
@@ -94,11 +92,11 @@ describe("simulated safety behaviour", () => {
     const simulator = started();
     if (by === "button") await simulator.stopRobot();
     else simulator.showHands([hand("stop")]);
-    for (const label of ["ok", "one", "like", "four", "three"]) simulator.showHands([hand(label)]);
+    for (const label of ["ok", "like", "dislike", "point_left", "point_right"]) simulator.showHands([hand(label)]);
     simulator.showHands([]);
     simulator.showHands([hand("like", 0.5)]);
     expect(robotStore.get().state).toBe("stopped");
-    expect(interpretationStore.get()).not.toContain("Happy");
+    expect(interpretationStore.get()).not.toContain("Go forward");
     await simulator.resumeRobot();
     expect(robotStore.get()).toMatchObject({ state: "idle", latched: false });
   });
@@ -117,17 +115,17 @@ describe("simulated safety behaviour", () => {
 
   it("stop wins over another hand; different commands conflict", () => {
     const simulator = started();
-    simulator.showHands([hand("one"), hand("peace")]);
+    simulator.showHands([hand("like"), hand("dislike")]);
     expect(interpretationStore.get()).toContain("different");
     expect(robotStore.get().state).toBe("idle");
-    simulator.showHands([hand("one"), hand("stop")]);
+    simulator.showHands([hand("like"), hand("stop")]);
     expect(robotStore.get().state).toBe("stopped");
   });
 
   it("manual override ignores commands but not the safety stop", () => {
     const simulator = started();
     manualOverrideStore.set(true);
-    simulator.showHands([hand("one")]);
+    simulator.showHands([hand("like")]);
     expect(robotStore.get().state).toBe("idle");
     simulator.showHands([hand("stop")]);
     expect(robotStore.get().state).toBe("stopped");
@@ -135,10 +133,10 @@ describe("simulated safety behaviour", () => {
 
   it("ignores input unless the session is running, and ending it never leaves the robot moving", () => {
     const simulator = new Simulator();
-    simulator.showHands([hand("one")]);
+    simulator.showHands([hand("like")]);
     expect(robotStore.get().state).toBe("idle");
     simulator.startSession();
-    simulator.showHands([hand("one")]);
+    simulator.showHands([hand("like")]);
     simulator.stopSession();
     expect(sessionStore.get()).toBe("off");
     expect(robotStore.get().state).toBe("paused");

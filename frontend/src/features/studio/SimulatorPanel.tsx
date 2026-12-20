@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
 import { Select } from "../../components/ui/Select";
-import { findGesture, GESTURES, THRESHOLD } from "../../lib/gestures";
+import { findGesture, ALL_GESTURES, THRESHOLD } from "../../lib/gestures";
 import { simulator, type SimulatedHand } from "../../lib/mock/simulator";
 import { useStore } from "../../lib/stores/createStore";
 import { interpretationStore, robotStore, sessionStore } from "../../lib/stores/stores";
@@ -13,7 +13,7 @@ import { announce } from "../../lib/stores/ui";
 const DEMO = ["palm", "one", "two_up", "one", "like", "rock", "stop_inverted", ""];
 const DEMO_STEP_MS = 2500;
 
-const options = GESTURES.map((g) => <option key={g.label} value={g.label}>{g.name}</option>);
+const options = ALL_GESTURES.map((g) => <option key={g.label} value={g.label}>{g.name}</option>);
 
 export function SimulatorPanel() {
   const [params] = useSearchParams();

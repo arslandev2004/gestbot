@@ -1,0 +1,29 @@
+{
+  "note": "Delivery-mission gesture profile. It overrides a few static mappings and defines EXPERIMENTAL dynamic mappings. Model labels are never renamed. Off by default: a person selects 'Delivery mission gestures' (and separately opts in to dynamic commands) in Live Studio.",
+  "static_overrides": {
+    "fist": "pickup",
+    "ok": "deliver"
+  },
+  "static_evidence": {
+    "source": "baseline_v1 classification report on the validation set (artifacts/results/evaluation/baseline_v1/classification_report.csv); E8 is the live model and is not worse overall (accuracy 0.9747).",
+    "fist": {"precision": 0.970, "recall": 0.996, "f1": 0.983},
+    "ok": {"precision": 0.987, "recall": 0.971, "f1": 0.979},
+    "stop": {"precision": 0.942, "recall": 0.958, "f1": 0.950}
+  },
+  "static_displaced": {
+    "fist": "pause (the Pause button still works)",
+    "ok": "resume_pause (the Continue button still works)"
+  },
+  "dynamic": {
+    "1": {"action": "rotate_left", "axis": "horizontal", "note": "Open-palm sweep to image-right = the user's LEFT in the raw (unmirrored) camera image. Cross-validation: recall 0.974, accepted 49%, accepted-wrong 0."},
+    "2": {"action": "rotate", "axis": "horizontal", "note": "Open-palm sweep to image-left = the user's RIGHT in the raw camera image. Cross-validation: recall 0.795, accepted 56%, accepted-wrong 3 (confused with 01)."},
+    "3": {"action": "forward", "axis": "vertical", "note": "Open palm lifts upward. Cross-validation: recall 1.0, accepted 72%, accepted-wrong 0."},
+    "4": {"action": "backward", "axis": "vertical", "note": "Upright palm folds down. Cross-validation: recall 0.974, accepted 77%, accepted-wrong 0."}
+  },
+  "dynamic_status": "experimental",
+  "direction_space": "raw_camera_image",
+  "arbitration": {
+    "static_hold_after_motion_ms": 900,
+    "dynamic_hold_after_static_ms": 1500
+  }
+}

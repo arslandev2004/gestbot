@@ -23,8 +23,18 @@ export function useRobotActions() {
       (error: Error) => notify(`Resume failed. ${error.message}`, "error"),
     );
   }, []);
+  const reset = useCallback(() => {
+    client().resetRobot().then(
+      () => announce("Robot reset to the start."),
+      (error: Error) => notify(error.message, "error"),
+    );
+  }, []);
   const run = useCallback((command: RobotCommand) => {
     if (!isLive(linkStore.get())) {
+      if (command === "pickup" || command === "deliver") {
+        announce("Package delivery needs the connected backend. Connect first.");
+        return;
+      }
       announce(simulator.command(command, "button"));
       return;
     }
@@ -33,5 +43,5 @@ export function useRobotActions() {
       (error: Error) => notify(error.message, "error"),
     );
   }, []);
-  return { stop, resume, run };
+  return { stop, resume, reset, run };
 }

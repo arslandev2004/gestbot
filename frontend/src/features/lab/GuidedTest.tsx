@@ -97,7 +97,7 @@ function Setup({ send, previous }: { send: (path: string, body?: unknown) => voi
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" className="size-5 accent-primary" checked={all}
               onChange={(e) => setAll(e.target.checked)} />
-            All 18 command gestures
+            All {COMMAND_GESTURES.length} command gestures
           </label>
           {!all && (
             <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 xl:grid-cols-4">
@@ -320,7 +320,7 @@ export function GuidedTest() {
               <p className="mb-3 text-sm">
                 {done.length} valid trials. Totals, per-gesture figures and export are under Results.
               </p>
-              <ButtonLink to="/lab?mode=results">Open results</ButtonLink>
+              <ButtonLink to="/practice?section=results">Open results</ButtonLink>
             </Panel>
           )}
           <Setup send={send} previous={state.phase === "finished"} />

@@ -37,6 +37,7 @@ class SequenceConfig:
     max_span_ms: float = 4000.0  # the longest annotated DHG gesture is 118 frames, about 3.9 s
     max_frames: int = 240
     max_jump_palms: float = 3.0  # wrist displacement between two frames that cannot be one hand
+    max_gap_ceiling_ms: float = 0.0  # 0: the gap limit is fixed. Else it grows to 3 frame intervals, up to this
 
     def __post_init__(self) -> None:
         if min(self.max_gap_ms, self.max_span_ms, self.max_jump_palms) <= 0 or self.max_frames < 2:
@@ -125,6 +126,7 @@ class SequenceBuffer:
         self._next_id = 1
         self._clear()
         self._last_t = -math.inf  # survives a sequence closing: time never goes back
+        self._interval: float | None = None  # smoothed time between frames, from their real timestamps
 
     def _clear(self) -> None:
         self._items: deque[Observation] = deque()
@@ -195,6 +197,9 @@ class SequenceBuffer:
         if not math.isfinite(t_ms) or t_ms <= self._last_t:
             self.dropped_out_of_order += 1
             return PushResult(False, "out_of_order", self._id, False, False, None, None, None)
+        if math.isfinite(self._last_t):
+            step = t_ms - self._last_t
+            self._interval = step if self._interval is None else 0.9 * self._interval + 0.1 * min(step, 1000.0)
         self._last_t = t_ms
         closed, reason, started = None, None, False
         if self._size is not None and self._size != (width, height):
@@ -204,7 +209,7 @@ class SequenceBuffer:
         if chosen is None:
             if self._last_found is None:  # nothing to keep a gap for
                 return PushResult(True, "no_hand", self._id, False, False, None, None, closed)
-            if t_ms - self._last_found.t_ms > self.config.max_gap_ms:
+            if t_ms - self._last_found.t_ms > self._gap_limit():
                 return PushResult(True, "hand_lost", None, False, False, None, None,
                                   self._close("hand_lost"))
             self._items.append(Observation(t_ms, False))
@@ -216,7 +221,7 @@ class SequenceBuffer:
         if last is not None:
             gap = t_ms - last.t_ms
             jump = math.dist(wrist, last.wrist) / last.palm
-            if gap > self.config.max_gap_ms:
+            if gap > self._gap_limit():
                 closed, reason = closed or self._close("gap"), "gap"
             elif jump > self.config.max_jump_palms:
                 closed, reason = closed or self._close("hand_jump"), "hand_jump"
@@ -229,6 +234,18 @@ class SequenceBuffer:
         self._last_found = observation
         self._trim()
         return PushResult(True, reason, self._id, True, started, wrist, palm, closed)
+
+    def _gap_limit(self) -> float:
+        """A slower camera loop leaves longer gaps between frames. They are real: the timestamps stay as measured and
+        features are resampled by them. Only how long a gap may last before the movement is cut adapts."""
+        c = self.config
+        if c.max_gap_ceiling_ms <= c.max_gap_ms or self._interval is None:
+            return c.max_gap_ms
+        return min(c.max_gap_ceiling_ms, max(c.max_gap_ms, 3.0 * self._interval))
+
+    @property
+    def frame_interval_ms(self) -> float | None:
+        return self._interval
 
     def _trim(self) -> None:
         c = self.config

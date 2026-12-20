@@ -50,6 +50,10 @@ class Rig:
         self.now = 100.0
         self.robot = RobotStateService(clock=lambda: self.now)
         self.engine = CommandService(self.robot, EventManager(), clock=lambda: self.now)
+        # The engine's rules are tested with one gesture per command, each running once.
+        self.engine.behaviour = self.engine.behaviour.model_copy(update={
+            "mapping": {**MAPPING, "no_gesture": None}, "instant_stop": frozenset({"stop"}),
+            "hold_to_repeat": frozenset(), "flicker_ms": 0})
 
     def show(self, *predictions, seconds: float = 0.5):
         """The same frame for a while. Returns the decisions."""
@@ -73,9 +77,10 @@ class Rig:
 
 def test_every_gesture_has_the_requested_mapping():
     mapping = load_behaviour().mapping
-    assert {k: v for k, v in mapping.items() if v} == MAPPING
-    assert {k for k, v in mapping.items() if v is None} == set(UNMAPPED)
-    assert len(mapping) == 19
+    assert {k: v for k, v in mapping.items() if v} == {
+        "like": "forward", "dislike": "backward", "point_right": "rotate", "point_left": "rotate_left",
+        "stop": "stop", "palm": "stop"}
+    assert len(mapping) == 21  # the model's 19 labels and the two pointing directions
 
 
 @pytest.mark.parametrize("label, state", [
@@ -93,7 +98,7 @@ def test_actions_run_once_and_end_by_themselves(label, state):
 
 
 def test_eighteen_gestures_do_eighteen_different_things():
-    actions = [v for v in load_behaviour().mapping.values() if v]
+    actions = list(MAPPING.values())
     assert len(actions) == len(set(actions)) == 18
 
 
@@ -348,3 +353,46 @@ def test_command_endpoint(client):
     body = client.post(url, json={"command": "dance"}).json()
     assert not body["changed"] and body["state"] == "stopped"
     assert "Resume" in body["last_action"]["message"]
+
+
+def held():
+    """The real configuration, where movement repeats while the gesture stays in view."""
+    rig = Rig()
+    rig.engine.behaviour = load_behaviour()
+    return rig
+
+
+def test_a_held_movement_continues_and_ends_when_the_hand_is_removed():
+    rig = held()
+    assert rig.executed(rig.show(seen("like"), seconds=1.8)) == ["forward", "forward"]
+    assert not rig.executed(rig.show(NO_HAND, seconds=3))
+    assert rig.robot.status().position.x == 2 and rig.robot.status().action is None
+
+
+def test_a_short_dropout_does_not_restart_the_hold():
+    rig = held()
+    rig.show(seen("dislike"), seconds=1.0)
+    rig.show(NO_HAND, seconds=0.1)
+    decisions = rig.show(seen("dislike"), seconds=0.1)
+    assert all(d.message != "Dislike: hold for Go backward" for d in decisions)
+
+
+def test_a_short_hold_turns_once_and_a_long_one_turns_again():
+    rig = held()
+    assert rig.executed(rig.show(seen("point_right"), seconds=1.2)) == ["rotate"]
+    assert rig.executed(rig.show(seen("point_right"), seconds=0.6)) == ["rotate"]
+
+
+def test_a_blocked_movement_is_not_retried_while_held():
+    rig = held()
+    decisions = rig.show(seen("like"), seconds=8)
+    assert [d.kind for d in decisions if d.kind == "refused"] == ["refused"]
+    assert rig.robot.status().mission.blocked == 1
+
+
+@pytest.mark.parametrize("label", ["stop", "palm"])
+def test_an_open_hand_stops_a_held_movement_at_once(label):
+    rig = held()
+    rig.show(seen("like"))
+    assert rig.show(seen(label), seconds=FRAME)[0].kind == "stop"
+    assert not rig.executed(rig.show(seen("like"), seconds=2)) and rig.state == "stopped"

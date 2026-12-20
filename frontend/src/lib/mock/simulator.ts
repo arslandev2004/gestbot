@@ -138,6 +138,15 @@ export class Simulator implements GestroClient {
     return { ...robotStore.get(), changed };
   }
 
+  /* Back to the start. A stop is not released by this: only Resume does that. */
+  async resetRobot(): Promise<RobotCommandResult> {
+    if (robotStore.get().latched) throw new Error("The robot is stopped. Press Resume robot first.");
+    this.clearTimers();
+    this.update({ state: "idle", action: null, position: { x: 0, y: 0 }, heading: "right", speed: 2, muted: false }, "reset_button");
+    this.log("Reset", "Reset button");
+    return { ...robotStore.get(), changed: true };
+  }
+
   /* Applies one command to the simulated robot and says what happened. */
   command(command: RobotCommand, source: string, gesture: string | null = null): string {
     let done: boolean;

@@ -8,4 +8,6 @@ export interface GestroClient {
   subscribe(listener: (event: ServerEvent) => void): () => void;
   stopRobot(): Promise<RobotCommandResult>;
   resumeRobot(): Promise<RobotCommandResult>;
+  /* Back to the start; refused while stopped (only Resume releases a stop). */
+  resetRobot(): Promise<RobotCommandResult>;
 }

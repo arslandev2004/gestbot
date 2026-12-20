@@ -27,6 +27,10 @@ class Behaviour(BaseModel):
     release_frames: int = Field(ge=1)
     release_ms: int = Field(ge=0)
     cooldown_ms: int = Field(ge=0)
+    hold_to_repeat: frozenset[str] = frozenset()  # these run again and again while the gesture stays in view
+    turn_gap_ms: int = Field(default=0, ge=0)  # pause between repeated turns, so one turn is easy to do
+    destination_gestures: dict[str, int] = {}  # finger counts that choose a house; empty = no choosing stage
+    flicker_ms: int = Field(default=0, ge=0)  # a shorter dropout does not restart the hold
     idle_after_s: float = Field(gt=0)
     speed: Speed
     grid: int = Field(ge=1, le=2)  # positions run from -grid to +grid

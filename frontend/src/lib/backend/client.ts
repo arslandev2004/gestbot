@@ -1,19 +1,20 @@
 /* The real backend: REST for commands, /ws/events for results, /ws/video for the
    preview. */
-import type { RobotCommandResult, ServerEvent, SessionStatus } from "../../types/api";
+import type { Interaction, RobotCommandResult, ServerEvent, SessionStatus } from "../../types/api";
 import type { RobotCommand } from "../gestures";
+import type { GestureCatalogue, GestureRegistry } from "../catalogue";
 import { createEventApplier } from "../realtime/applyEvent";
 import type { GestroClient } from "../realtime/client";
 import {
-  linkStore, predictionStore, resetStores, robotStore, systemStore,
+  dynamicStore, linkStore, predictionStore, resetStores, robotStore, systemStore,
 } from "../stores/stores";
 import { announce, notify, preferenceStore } from "../stores/ui";
 
 /* The built app is served by the backend itself. Only the development servers
    are somewhere else (and need GESTRO_ALLOWED_ORIGINS on the backend). */
-const base = () => (import.meta.env.DEV || location.port === "4173"
+export const apiBase = () => (import.meta.env.DEV || location.port === "4173"
   ? "http://127.0.0.1:8000" : location.origin);
-const socketUrl = (path: string) => base().replace(/^http/, "ws") + path;
+const socketUrl = (path: string) => apiBase().replace(/^http/, "ws") + path;
 
 const RETRY_MS = [500, 1000, 2000, 4000, 5000];
 
@@ -38,6 +39,41 @@ export class BackendClient implements GestroClient {
     };
   }
 
+  /* A local training-video demonstration of a dynamic class (served from this computer only). */
+  dynamicExampleUrl(number: number): string {
+    return `${apiBase()}/api/v1/dynamic/examples/${number}`;
+  }
+
+  startDynamicCapture(seconds: number): Promise<{ id: number }> {
+    return this.request("/dynamic/capture", "POST", { seconds });
+  }
+
+  dynamicVideoUrl(number: number): string {
+    return `${apiBase()}/api/v1/dynamic/videos/${number}`;
+  }
+
+  dynamicCatalogue(): Promise<GestureCatalogue> {
+    return this.request("/dynamic/catalogue");
+  }
+
+  /* Live listening: classify the latest frames in the background (experimental, shadow only). */
+  setDynamicLive(enabled: boolean): Promise<{ live_listening: boolean }> {
+    return this.request("/dynamic/live", "POST", { enabled });
+  }
+
+  gestureRegistry(): Promise<GestureRegistry> {
+    return this.request("/gestures/registry");
+  }
+
+  /* Opt in (or out) of letting named dynamic classes drive the robot from a timed test. Off by default. */
+  setDynamicInteraction(enabled: boolean, classes: number[]): Promise<{ enabled: boolean; classes: number[] }> {
+    return this.request("/dynamic/interaction", "POST", { enabled, classes });
+  }
+
+  dynamicExamples(): Promise<{ available: number[]; videos?: number[]; source: string }> {
+    return this.request("/dynamic/examples");
+  }
+
   /* The Testing Lab's requests. */
   lab<Result>(path: string, method = "GET", body?: unknown): Promise<Result> {
     return this.request<Result>(`/lab${path}`, method, body);
@@ -45,7 +81,7 @@ export class BackendClient implements GestroClient {
 
   /* An export file. */
   async labFile(path: string): Promise<Blob> {
-    const response = await fetch(`${base()}/api/v1/lab${path}`, {
+    const response = await fetch(`${apiBase()}/api/v1/lab${path}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(35_000),
     }).catch(() => null);
@@ -56,7 +92,7 @@ export class BackendClient implements GestroClient {
   private async request<Result>(path: string, method = "GET", body?: unknown): Promise<Result> {
     let response: Response;
     try {
-      response = await fetch(`${base()}/api/v1${path}`, {
+      response = await fetch(`${apiBase()}/api/v1${path}`, {
         method,
         headers: body ? { "Content-Type": "application/json" } : {},
         body: body ? JSON.stringify(body) : undefined,
@@ -143,6 +179,7 @@ export class BackendClient implements GestroClient {
     if (linkStore.get().state !== "reconnecting") announce("Connection lost. The robot is stopped.", true);
     linkStore.set({ state: "reconnecting", error: "Connection lost. Trying again." });
     predictionStore.set([]);
+    dynamicStore.set(null);
     systemStore.reset();
     robotStore.set((r) => ({ ...r, state: "disconnected", latched: true, reason: "connection_lost" }));
     const wait = RETRY_MS[Math.min(this.attempts++, RETRY_MS.length - 1)];
@@ -157,10 +194,14 @@ export class BackendClient implements GestroClient {
     return this.request("/session/stop", "POST");
   }
 
-  private async robotCommand(command: "stop" | "resume"): Promise<RobotCommandResult> {
+  private async robotCommand(command: "stop" | "resume" | "reset"): Promise<RobotCommandResult> {
     const result = await this.request<RobotCommandResult>(`/robot/${command}`, "POST");
     robotStore.set(result);
     return result;
+  }
+
+  setDestination(house: number): Promise<RobotCommandResult> {
+    return this.request("/robot/destination", "POST", { house });
   }
 
   async command(command: RobotCommand): Promise<RobotCommandResult> {
@@ -169,12 +210,24 @@ export class BackendClient implements GestroClient {
     return result;
   }
 
+  observe(on: boolean): Promise<{ observing: boolean }> {
+    return this.request("/interaction/observe", "POST", { on });
+  }
+
+  interaction(patch?: Partial<Pick<Interaction, "mode" | "sources" | "dynamic" | "swap_directions">>): Promise<Interaction> {
+    return patch ? this.request("/interaction", "POST", patch) : this.request("/interaction");
+  }
+
   stopRobot(): Promise<RobotCommandResult> {
     return this.robotCommand("stop");
   }
 
   resumeRobot(): Promise<RobotCommandResult> {
     return this.robotCommand("resume");
+  }
+
+  resetRobot(): Promise<RobotCommandResult> {
+    return this.robotCommand("reset");
   }
 
   /* The preview. One frame is asked for only after the last one was shown, so a

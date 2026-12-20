@@ -1,0 +1,129 @@
+{
+ "baseline (as trained: 30 fps, exact segment)": {
+  "clips": 108,
+  "accepted_%": 100.0,
+  "accepted_and_right_%": 100.0,
+  "top1_right_%": 100.0,
+  "median_confidence": 0.835
+ },
+ "15 fps (every 2nd frame)": {
+  "clips": 108,
+  "accepted_%": 96.3,
+  "accepted_and_right_%": 96.3,
+  "top1_right_%": 100.0,
+  "median_confidence": 0.817
+ },
+ "10 fps (every 3rd frame)": {
+  "clips": 108,
+  "accepted_%": 89.8,
+  "accepted_and_right_%": 89.8,
+  "top1_right_%": 100.0,
+  "median_confidence": 0.807
+ },
+ "7.5 fps (every 4th frame)": {
+  "clips": 108,
+  "accepted_%": 83.3,
+  "accepted_and_right_%": 83.3,
+  "top1_right_%": 100.0,
+  "median_confidence": 0.793
+ },
+ "irregular ~15 fps (random frames dropped)": {
+  "clips": 108,
+  "accepted_%": 88.9,
+  "accepted_and_right_%": 88.9,
+  "top1_right_%": 100.0,
+  "median_confidence": 0.806
+ },
+ "window starts 300 ms late": {
+  "clips": 108,
+  "accepted_%": 50.0,
+  "accepted_and_right_%": 46.3,
+  "top1_right_%": 77.8,
+  "median_confidence": 0.642
+ },
+ "window ends 300 ms early": {
+  "clips": 108,
+  "accepted_%": 55.6,
+  "accepted_and_right_%": 54.6,
+  "top1_right_%": 75.9,
+  "median_confidence": 0.675
+ },
+ "window starts 300 ms early": {
+  "clips": 108,
+  "accepted_%": 42.6,
+  "accepted_and_right_%": 42.6,
+  "top1_right_%": 88.0,
+  "median_confidence": 0.585
+ },
+ "window ends 300 ms late": {
+  "clips": 108,
+  "accepted_%": 64.8,
+  "accepted_and_right_%": 63.9,
+  "top1_right_%": 88.9,
+  "median_confidence": 0.735
+ },
+ "window 1.3x too long": {
+  "clips": 108,
+  "accepted_%": 64.8,
+  "accepted_and_right_%": 64.8,
+  "top1_right_%": 88.9,
+  "median_confidence": 0.742
+ },
+ "image mirrored (x flipped, hands swapped)": {
+  "clips": 108,
+  "accepted_%": 0.0,
+  "accepted_and_right_%": 0.0,
+  "top1_right_%": 3.7,
+  "median_confidence": 0.221
+ },
+ "live_listener_replay": {
+  "30 fps": {
+   "detected_right_%": 80.6,
+   "detected_wrong_%": 2.8,
+   "no_detection_%": 16.7,
+   "extra_events": 2
+  },
+  "15 fps": {
+   "detected_right_%": 77.8,
+   "detected_wrong_%": 3.7,
+   "no_detection_%": 18.5,
+   "extra_events": 0
+  },
+  "10 fps": {
+   "detected_right_%": 68.5,
+   "detected_wrong_%": 5.6,
+   "no_detection_%": 25.9,
+   "extra_events": 0
+  }
+ },
+ "threshold": 0.647685,
+ "baseline_by_class_right_%": {
+  "class_01": 100.0,
+  "class_02": 100.0,
+  "class_03": 100.0,
+  "class_04": 100.0,
+  "class_05": 100.0,
+  "class_06": 100.0,
+  "class_07": 100.0,
+  "class_08": 100.0,
+  "class_09": 100.0,
+  "class_10": 100.0,
+  "class_11": 100.0,
+  "class_12": 100.0,
+  "class_13": 100.0,
+  "class_14": 100.0,
+  "class_15": 100.0,
+  "class_16": 100.0,
+  "class_17": 100.0,
+  "class_18": 100.0,
+  "class_19": 100.0,
+  "class_20": 100.0,
+  "class_21": 100.0,
+  "class_22": 100.0,
+  "class_23": 100.0,
+  "class_24": 100.0,
+  "class_25": 100.0,
+  "class_26": 100.0,
+  "class_27": 100.0
+ }
+}

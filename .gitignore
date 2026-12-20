@@ -49,3 +49,35 @@ logs/
 
 # Downloaded pretrained models (fetch with scripts/download_hand_model.py)
 /assets/mediapipe/
+
+# ---- Dev leftovers: not needed to clone and run ----
+node_modules/
+*.tsbuildinfo
+.claude/
+.DS_Store
+*.zip
+
+# Local test/measurement output, screenshots, browser profiles and backups made by dev tooling
+/artifacts/screens/
+/artifacts/ui_redesign/
+/artifacts/backups/
+/results/
+/experiments/asl_pretrained/results/
+/docs/screenshots/imitation/
+/docs/screenshots/neighborhood/
+
+# ---- Models the app needs at start-up (small enough for GitHub; everything else under artifacts/ stays ignored) ----
+# Static gesture model (E8)
+!/artifacts/models/experiments/
+/artifacts/models/experiments/*
+!/artifacts/models/experiments/random_forest_exp_e8_v1.joblib
+!/artifacts/models/experiments/random_forest_exp_e8_v1.json
+# Dynamic gesture model
+!/artifacts/results/dynamic_experiment/
+/artifacts/results/dynamic_experiment/*
+!/artifacts/results/dynamic_experiment/run_reduced6/
+/artifacts/results/dynamic_experiment/run_reduced6/*
+!/artifacts/results/dynamic_experiment/run_reduced6/models/
+/artifacts/results/dynamic_experiment/run_reduced6/models/*
+!/artifacts/results/dynamic_experiment/run_reduced6/models/final_A_svm.joblib
+!/artifacts/results/dynamic_experiment/run_reduced6/models/final_A_svm.contract.json

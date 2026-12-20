@@ -23,8 +23,9 @@ NO_COMMAND_KINDS = ("quiet", "no_hand", "observe")
 
 
 def command_gestures(behaviour: Behaviour | None = None) -> list[str]:
-    """The labels that have a robot action, in configuration order."""
-    return [k for k, v in (behaviour or load_behaviour()).mapping.items() if v]
+    """The model's labels that have a robot action, in configuration order. The pointing directions are not
+    model classes and are not measured here."""
+    return [k for k, v in (behaviour or load_behaviour()).mapping.items() if v and not k.startswith("point_")]
 
 
 def expected_commands(kind: str, expected: tuple[str, ...], behaviour: Behaviour) -> list[str]:
@@ -45,7 +46,8 @@ class ShadowEngine:
     expected command is possible (Continue needs a paused robot, and so on)."""
 
     def __init__(self, commands: list[str], behaviour: Behaviour | None = None):
-        self.behaviour = behaviour or load_behaviour()
+        # Recognition is what is measured, so a held gesture counts once, without the hold-to-move repeats.
+        self.behaviour = (behaviour or load_behaviour()).model_copy(update={"hold_to_repeat": frozenset(), "destination_gestures": {}})
         self.now = 0.0
         self.robot = RobotStateService(self.behaviour, clock=lambda: self.now)
         self.engine = CommandService(self.robot, EventManager(), clock=lambda: self.now)

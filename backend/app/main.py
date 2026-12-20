@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import frontend, health, lab, model, robot, session, system
+from app.api.routes import asl, dynamic, frontend, interaction, health, lab, model, robot, session, system
 from app.api.websocket import events, video
 from app.core.config import Settings
 from app.core.exceptions import register_error_handlers
@@ -35,8 +35,9 @@ def create_app(settings: Settings | None = None,
     register_error_handlers(app)
 
     api = APIRouter()
-    for module in (system, model, robot, session, lab):
+    for module in (system, model, robot, session, lab, dynamic, interaction, asl):
         api.include_router(module.router)
+    api.include_router(dynamic.registry_router)
 
     @api.get("/openapi.json", include_in_schema=False)
     async def openapi(request: Request) -> dict:

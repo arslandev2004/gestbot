@@ -5,6 +5,7 @@ import { isLive, linkStore } from "../../lib/stores/stores";
 import { DatasetTest } from "./DatasetTest";
 import { GuidedTest } from "./GuidedTest";
 import { LiveTest } from "./LiveTest";
+import { ModelTest } from "./ModelTest";
 import { ManualSimulation } from "./ManualSimulation";
 import { Results } from "./Results";
 import { RobotActions } from "./RobotActions";
@@ -17,6 +18,7 @@ export function Component() {
   return (
     <Tabs label="Test mode" value={mode} onChange={(next) => setParams({ mode: next }, { replace: true })} tabs={[
       { id: "live", label: "Live test", content: <LiveTest /> },
+      { id: "model", label: "Model test", content: <NeedsBackend><ModelTest /></NeedsBackend> },
       { id: "guided", label: "Guided test", content: <NeedsBackend><GuidedTest /></NeedsBackend> },
       { id: "dataset", label: "Dataset test", content: <NeedsBackend><DatasetTest /></NeedsBackend> },
       { id: "manual", label: "Manual simulation", content: (

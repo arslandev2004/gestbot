@@ -59,12 +59,22 @@ class _IsolatedLandmarker:
         finally:
             os.close(child_in)
             os.close(child_out)
+        self._favour_detector()
         self._send = os.fdopen(to_child, "wb")
         self._receive = os.fdopen(from_child, "rb")
         self._closed = False
         ready = self._exchange(None, timeout_s=90)
         if not ready.get("network_blocked") or ready.get("running_mode") != self.mode:
             self._fail(f"the worker did not prove isolation: {ready}")
+
+    def _favour_detector(self) -> None:
+        """Detection is the slowest step of every frame. With a browser drawing next to it the worker lost most of
+        its processor time, so it runs at a slightly higher priority. Best effort: nothing depends on it."""
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(int(self._process)), 0x8000)  # above normal
+        except Exception:
+            pass
 
     def _exchange(self, message: bytes | None, timeout_s: float | None = None) -> dict:
         """Send one request and wait for its reply, ending a hung worker."""
