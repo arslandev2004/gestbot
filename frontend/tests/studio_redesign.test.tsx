@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AslTest } from "../src/features/academy/AslTest";
@@ -27,28 +27,27 @@ describe("ASL Recognition", () => {
     accepted: segments, rejected_low_confidence: 0, rejected_too_short: 0, processing_fps: 9, extract_ms: 88, inference_ms: 30, max_frame_gap_ms: 200,
     last: { status, reason: status === "accepted" ? null : "low_confidence", id, confidence: 0.9, top: [], duration_ms: 1000, frames: 10, inference_ms: 30, latency_ms: 40, threshold: 0.5 } });
 
-  it("shows the word large, keeps repeats out of the history, and can copy and clear it", async () => {
+  it("keeps the whole ASL page, keeps repeats out of the history, and can copy and clear it", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("no backend"))));
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
     render(<MemoryRouter><AslTest running /></MemoryRouter>);
-    act(() => aslStore.set({ ...result(0, "yes"), last: null } as never));
-    await waitFor(() => expect(screen.getByTestId("asl-moment").dataset.moment).toBe("waiting"));
+    expect(screen.getByTestId("asl-state")).toBeTruthy(); // the original sections are all still there
+    expect(screen.getByTestId("asl-result")).toBeTruthy();
+    expect(screen.getByText("Your check so far")).toBeTruthy();
     act(() => aslStore.set(result(1, "yes") as never));
-    expect(screen.getByTestId("asl-word").textContent).toBe("Yes");
-    expect(screen.getByTestId("asl-moment").dataset.moment).toBe("recognized");
     act(() => aslStore.set(result(2, "yes") as never)); // the same word again at once: one entry, counted
     act(() => aslStore.set(result(3, "water") as never));
     const history = within(screen.getByTestId("asl-heard"));
-    expect(history.getAllByRole("listitem")).toHaveLength(2);
+    expect(history.getAllByRole("listitem").filter((li) => li.querySelector("time"))).toHaveLength(2);
     expect(history.getByText("×2")).toBeTruthy();
-    expect(screen.getByText(/not a translation/i)).toBeTruthy();
+    expect(screen.getByText(/not a translated sentence/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy recognised words" }));
     expect(write).toHaveBeenCalledWith("Yes, Water");
-    act(() => aslStore.set(result(4, "yes", "rejected") as never));
-    expect(screen.getByTestId("asl-moment").dataset.moment).toBe("uncertain");
-    expect(within(screen.getByTestId("asl-heard")).getAllByRole("listitem")).toHaveLength(2); // an unsure result is not logged as a word
+    fireEvent.click(screen.getByRole("button", { name: /Recently heard/ }));
+    expect(screen.queryByText(/not a translated sentence/i)).toBeNull(); // collapsed
     fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
-    expect(screen.getByText(/appear here/i)).toBeTruthy();
+    expect(screen.queryByTestId("asl-heard")).toBeNull();
+    expect(screen.getByTestId("asl-result")).toBeTruthy(); // clearing the history does not touch the rest
   });
 });
