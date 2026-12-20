@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from ctypes import wintypes
 from pathlib import Path
 
@@ -136,9 +137,15 @@ def provision(profile: str = "hands") -> Path:
     # Project code, settings and model are refreshed every time.
     for source, name in spec["copy"].items():
         target = home / "project" / name
-        shutil.rmtree(target, ignore_errors=True)
+        # A worker that was just stopped can still hold files for a moment, so retry the delete and
+        # then copy over whatever is left instead of failing the whole session.
+        for attempt in range(5):
+            shutil.rmtree(target, ignore_errors=True)
+            if not target.exists():
+                break
+            time.sleep(0.3)
         skip = shutil.ignore_patterns("__pycache__", "same_person_links.json")
-        shutil.copytree(REPOSITORY / source, target, ignore=skip)
+        shutil.copytree(REPOSITORY / source, target, ignore=skip, dirs_exist_ok=True)
     (home / "temp").mkdir(exist_ok=True)
     return home
 

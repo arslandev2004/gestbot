@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
+# Media Foundation with hardware transforms can take 20+ seconds to open a webcam on Windows.
+# This must be set before OpenCV is imported; an explicit user setting wins.
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+
+import cv2  # noqa: E402
 import numpy as np
 
 from gesturecontrol.vision.config import REPOSITORY
