@@ -12,6 +12,7 @@ import {
   linkStore, metricsStore, predictionHistoryStore, predictionStore, systemStore,
 } from "../../lib/stores/stores";
 import { announce, notify } from "../../lib/stores/ui";
+import { immersiveStore } from "../../components/immersive/store";
 import { CameraStatus } from "./CameraStatus";
 import type { SessionStatus } from "../../types/api";
 
@@ -71,7 +72,7 @@ export function ConnectPanel() {
   );
 }
 
-function Preview({ running }: { running: boolean }) {
+export function Preview({ running }: { running: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -99,7 +100,7 @@ function Preview({ running }: { running: boolean }) {
   );
 }
 
-function Waiting({ session }: { session: SessionStatus | null }) {
+export function Waiting({ session }: { session: SessionStatus | null }) {
   const reconnecting = useStore(linkStore, (l) => l.state === "reconnecting");
   const state = session?.state ?? "off";
   let title = "Camera off";
@@ -138,11 +139,12 @@ export function LiveCameraPanel({ compact }: { compact?: boolean }) {
   const running = session?.state === "running";
   const hands = useStore(predictionStore, (p) => p.filter((x) => x.label !== null).length);
   const metrics = useStore(metricsStore);
+  const immersive = useStore(immersiveStore); // the floating camera shows the picture, so only one preview decodes frames
   return (
     <Panel title="Camera" aside={<CameraBadge />} flush>
       <div className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden bg-well text-on-well">
         <Waiting session={session} />
-        <Preview running={running} />
+        {!immersive && <Preview running={running} />}
         <CameraStatus running={running} />
       </div>
       <details open={!compact} className="text-sm">

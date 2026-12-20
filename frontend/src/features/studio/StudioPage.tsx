@@ -1,3 +1,4 @@
+import { ImmersiveStage } from "../../components/immersive/ImmersiveStage";
 import { PredictionHistory } from "../../components/history/PredictionHistory";
 import { CommandHistory } from "../../components/history/CommandHistory";
 import { DeliveryControls } from "../../components/robot/DeliveryControls";
@@ -10,6 +11,7 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { useStore } from "../../lib/stores/createStore";
 import { isLive, linkStore, predictionHistoryStore, robotStore } from "../../lib/stores/stores";
 import { CameraPanel } from "./CameraPanel";
+import { ImmersiveCamera } from "./ImmersiveCamera";
 import { ConnectPanel, LiveCameraPanel, LivePerformance } from "./Live";
 import { DeliveryGuide, GestureControlSettings, InteractionStatus, useDeliveryGestures } from "./GestureControl";
 import { Readout } from "./Readout";
@@ -70,7 +72,10 @@ export function Component() {
       )}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <Panel title="Neighborhood delivery" aside={<StatusBadge tone="info">{live ? "Virtual" : "Simulated"}</StatusBadge>} flush>
-          <SimulationViewport />
+          <ImmersiveStage label="neighborhood" camera={<ImmersiveCamera />}
+            dock={<div className="rounded-xl border border-line bg-surface/90 backdrop-blur-sm"><DeliveryControls /></div>}>
+            <SimulationViewport />
+          </ImmersiveStage>
           <DeliveryControls />
         </Panel>
         <div className="grid min-w-0 gap-4 md:max-lg:grid-cols-2">

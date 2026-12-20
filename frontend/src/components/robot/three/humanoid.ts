@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { buildHand, type Hand } from "./hand";
 import { SHIN, SOLE, THIGH, type Frame } from "./motion";
 
-export const PEARL = 0xf1f3f4, GRAPHITE = 0x2b3036, TEAL = 0x2cc8b8;
+export const PEARL = 0xf1f3f4, GRAPHITE = 0x2b3036, TEAL = 0x4c8dff;
 
 /* A tapered limb hanging from y = 0 down to y = -length, rounded at both ends. */
 export function limb(rTop: number, rBottom: number, length: number, bulge = 0.0, radial = 28): THREE.LatheGeometry {
@@ -44,7 +44,7 @@ export function buildHumanoid({ articulated = false } = {}): Humanoid {
   const pearl = keep(new THREE.MeshPhysicalMaterial({ color: PEARL, roughness: 0.3, metalness: 0.06, clearcoat: 0.35, clearcoatRoughness: 0.25 }));
   const graphite = keep(new THREE.MeshStandardMaterial({ color: GRAPHITE, roughness: 0.42, metalness: 0.75 }));
   const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x15191d, roughness: 0.85, metalness: 0.05 }));
-  const tealPanel = keep(new THREE.MeshStandardMaterial({ color: 0x1f9e92, roughness: 0.4, metalness: 0.3 }));
+  const tealPanel = keep(new THREE.MeshStandardMaterial({ color: 0x2f6fe0, roughness: 0.4, metalness: 0.3 }));
   const palm = keep(new THREE.MeshStandardMaterial({ color: 0x69737a, roughness: 0.55, metalness: 0.35 }));
   const glass = keep(new THREE.MeshPhysicalMaterial({ color: 0x06090c, roughness: 0.08, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }));
   const glow = keep(new THREE.MeshBasicMaterial({ color: 0x74f5e8 }));

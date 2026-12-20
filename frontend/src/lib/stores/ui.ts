@@ -1,16 +1,22 @@
 import { createStore } from "./createStore";
 
 export type Theme = "system" | "light" | "dark";
+export type Accent = "blue" | "violet" | "emerald" | "cyan" | "orange" | "rose";
+export type SidebarMode = "auto" | "expanded" | "compact";
+export const ACCENTS: readonly Accent[] = ["blue", "violet", "emerald", "cyan", "orange", "rose"];
+export const SIDEBAR_MODES: readonly SidebarMode[] = ["auto", "expanded", "compact"];
 
 export interface Preferences {
   theme: Theme;
+  accent: Accent;
+  sidebar: SidebarMode;
   reducedMotion: boolean;
   announcements: boolean;
   skeleton: boolean;
 }
 
 const KEY = "gestro.preferences";
-const DEFAULTS: Preferences = { theme: "system", reducedMotion: false, announcements: true, skeleton: true };
+const DEFAULTS: Preferences = { theme: "dark", accent: "blue", sidebar: "auto", reducedMotion: false, announcements: true, skeleton: true };
 
 function load(): Preferences {
   try {
@@ -18,7 +24,9 @@ function load(): Preferences {
     if (!stored || typeof stored !== "object") return DEFAULTS;
     const value = stored as Partial<Record<keyof Preferences, unknown>>;
     return {
-      theme: value.theme === "light" || value.theme === "dark" ? value.theme : "system",
+      theme: value.theme === "light" || value.theme === "dark" || value.theme === "system" ? value.theme : DEFAULTS.theme,
+      accent: ACCENTS.find((a) => a === value.accent) ?? DEFAULTS.accent,
+      sidebar: SIDEBAR_MODES.find((m) => m === value.sidebar) ?? DEFAULTS.sidebar,
       reducedMotion: value.reducedMotion === true,
       announcements: value.announcements !== false,
       skeleton: value.skeleton !== false,
@@ -37,6 +45,15 @@ preferenceStore.subscribe(() => {
     /* storage can be blocked; the choice then lasts until reload */
   }
 });
+
+/* The saved theme and accent go onto <html> as soon as this module loads, before React draws anything. */
+export const prefersDark = (theme: Theme): boolean =>
+  theme === "dark" || (theme === "system" && (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false));
+if (typeof document !== "undefined") {
+  const { theme, accent } = preferenceStore.get();
+  document.documentElement.dataset.theme = prefersDark(theme) ? "dark" : "light";
+  document.documentElement.dataset.accent = accent;
+}
 
 export const setPreference = <Key extends keyof Preferences>(key: Key, value: Preferences[Key]) =>
   preferenceStore.set((p) => ({ ...p, [key]: value }));

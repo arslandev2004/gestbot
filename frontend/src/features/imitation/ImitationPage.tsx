@@ -3,6 +3,7 @@
    Teach & Replay (record accepted gestures and replay them). Nothing here moves the delivery robot. */
 import { lazy, type ReactNode, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ImmersiveStage } from "../../components/immersive/ImmersiveStage";
 import { ReleaseNotice } from "../../components/robot/StopControls";
 import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
@@ -14,6 +15,7 @@ import { dynamicStore, isLive, linkStore, metricsStore, predictionStore, robotSt
 import { Browser, PracticePanel, resetBook } from "../academy/Academy";
 import { AslTest } from "../academy/AslTest";
 import { usePractice } from "../academy/usePractice";
+import { ImmersiveCamera } from "../studio/ImmersiveCamera";
 import { CameraButtons, ConnectPanel, LiveCameraPanel, useSession } from "../studio/Live";
 import { Diagnostics } from "./Diagnostics";
 import type { Request } from "./ImitationView";
@@ -174,9 +176,14 @@ export function ImitationWorkspace({ fixed, header }: { fixed?: Activity; header
               onClick={() => { if (speaking) silence(); speakStore.set(!speaking); }}
               className="min-h-8 rounded-md border border-line px-2 text-xs font-semibold">{speaking ? "Voice on" : "Voice off"}</button>}</span>}>
             {failed ? <p className="p-6 text-muted">This browser cannot draw the 3D humanoid (WebGL2 is needed).</p> : (
-              <Suspense fallback={<p className="grid h-72 place-items-center text-muted">Building the humanoid…</p>}>
-                <ImitationView request={request} mirror={mirror} frozen={latched} calm={collecting} ambient={!running} onFailure={fail} />
-              </Suspense>
+              <ImmersiveStage label="humanoid" camera={<ImmersiveCamera />}
+                dock={<div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/90 px-4 py-2 text-sm backdrop-blur-sm">
+                  <label className="flex items-center gap-2"><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} /> Mirror me</label>
+                  <Button disabled={latched} onClick={toLive}>Reset pose</Button></div>}>
+                <Suspense fallback={<p className="grid h-72 place-items-center text-muted">Building the humanoid…</p>}>
+                  <ImitationView request={request} mirror={mirror} frozen={latched} calm={collecting} ambient={!running} onFailure={fail} />
+                </Suspense>
+              </ImmersiveStage>
             )}
             <ReleaseNotice />
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line px-4 py-3 text-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="imitation-status">

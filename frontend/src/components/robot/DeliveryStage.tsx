@@ -26,7 +26,7 @@ export function unwrap(current: number, target: number): number {
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 const LAMP: Record<RobotState, string> = {
-  idle: "#9aa7a5", active: "#35d0c1", moving: "#35d0c1", rotating: "#35d0c1", happy: "#f5c542", disappointed: "#7c8cff",
+  idle: "#9aa7a5", active: "#4c8dff", moving: "#4c8dff", rotating: "#4c8dff", happy: "#f5c542", disappointed: "#7c8cff",
   celebrating: "#f5c542", dancing: "#ff7ac6", attention: "#f59e42", greeting: "#f5c542", paused: "#f5a623", stopped: "#ef4444", disconnected: "#ef4444",
 };
 const BUBBLE: Partial<Record<RobotState, string>> = {

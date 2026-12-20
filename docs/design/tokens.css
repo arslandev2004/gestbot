@@ -1,31 +1,32 @@
 /* Gestro design tokens: the single source of truth for colour, type, space and motion.
    Components use only these semantic names, never raw values. */
 
-:root {
+:root,
+[data-theme="light"] {
   color-scheme: light;
 
   /* surfaces */
-  --color-bg: #f6f5f2;
+  --color-bg: #f3f5fb;
   --color-surface: #ffffff;
-  --color-surface-sunken: #eceae5;
-  --color-stage: #e9e7e1;
-  --color-well: #0b100f;          /* camera well: dark in both themes */
-  --color-on-well: #e8eeec;
+  --color-surface-sunken: #e8ecf6;
+  --color-stage: #e2e8f5;
+  --color-well: #060a14;          /* camera well: dark in both themes */
+  --color-on-well: #e6ecf8;
 
   /* text */
-  --color-text: #17211f;
-  --color-text-muted: #4d5a57;
+  --color-text: #0e1a33;
+  --color-text-muted: #47556f;
 
   /* borders: -subtle is decoration only, -strong outlines controls (3:1) */
-  --color-border-subtle: #dcd9d1;
-  --color-border-strong: #737e7b;
+  --color-border-subtle: #d6dcea;
+  --color-border-strong: #6c7a96;
 
   /* brand */
-  --color-primary: #0b6e69;
-  --color-primary-hover: #095a56;
-  --color-primary-active: #074744;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-active: #1e3a8a;
   --color-on-primary: #ffffff;
-  --color-primary-tint: #dcefec;
+  --color-primary-tint: #dbe7ff;
   --color-secondary: #8f4d00;     /* amber ink: robot and thumb accent */
   --color-secondary-fill: #f2a33a;
   --color-on-secondary-fill: #231600;
@@ -37,7 +38,7 @@
   --color-info: #2155a3;
   --color-danger-fill: #b3261e;   /* emergency stop and destructive actions only */
   --color-on-danger: #ffffff;
-  --color-focus: #1d5fd1;
+  --color-focus: #1d4ed8;
 
   /* type: system fonts only, no network requests */
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
@@ -70,8 +71,8 @@
   --radius-full: 999px;
   --target-min: 2.75rem;          /* 44px; WCAG minimum is 24px */
 
-  --shadow-1: 0 1px 2px rgb(16 24 22 / 0.08);
-  --shadow-2: 0 8px 24px rgb(16 24 22 / 0.16);
+  --shadow-1: 0 1px 2px rgb(14 26 51 / 0.08);
+  --shadow-2: 0 8px 24px rgb(14 26 51 / 0.18);
 
   --duration-fast: 100ms;
   --duration-normal: 200ms;
@@ -90,31 +91,48 @@
      sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1440px */
 }
 
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0f1514;
-  --color-surface: #171f1e;
-  --color-surface-sunken: #0b100f;
-  --color-stage: #1c2625;
-  --color-text: #e8eeec;
-  --color-text-muted: #a3b1ae;
-  --color-border-subtle: #2b3634;
-  --color-border-strong: #72827f;
-  --color-primary: #56c6bd;
-  --color-primary-hover: #74d4cc;
-  --color-primary-active: #93e0da;
-  --color-on-primary: #04211f;
-  --color-primary-tint: #153533;
+  --color-bg: #080e1f;            /* midnight navy */
+  --color-surface: #111a30;
+  --color-surface-sunken: #0a1226;
+  --color-stage: #0d1630;
+  --color-well: #050912;
+  --color-on-well: #e6ecf8;
+  --color-text: #e7edf9;
+  --color-text-muted: #9fb0cf;
+  --color-border-subtle: #233253;
+  --color-border-strong: #6f84ad;
+  --color-primary: #5b9bff;       /* electric blue */
+  --color-primary-hover: #7bb0ff;
+  --color-primary-active: #9cc4ff;
+  --color-on-primary: #061126;
+  --color-primary-tint: #13264d;
   --color-secondary: #f2a33a;
   --color-success: #63cf86;
   --color-warning: #e8b450;
   --color-error: #ff8f85;
   --color-info: #8fb8fa;
-  --color-focus: #a5c8ff;
+  --color-focus: #9cc4ff;
   --color-danger-fill: #d6362c;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.55);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-2: 0 10px 30px rgb(0 0 0 / 0.6);
 }
+
+/* Accent colours. Light theme: dark enough for white text and for use as text on white (4.5:1).
+   Dark theme: bright on navy, with dark text on the fill. Safety colours never change. */
+[data-accent="blue"] { --color-primary: #1d4ed8; --color-primary-hover: #1e40af; --color-primary-active: #1e3a8a; --color-primary-tint: #dbe7ff; --color-focus: #1d4ed8; }
+[data-accent="violet"] { --color-primary: #6d28d9; --color-primary-hover: #5b21b6; --color-primary-active: #4c1d95; --color-primary-tint: #ebe3ff; --color-focus: #6d28d9; }
+[data-accent="emerald"] { --color-primary: #047857; --color-primary-hover: #065f46; --color-primary-active: #064e3b; --color-primary-tint: #d3f5e6; --color-focus: #047857; }
+[data-accent="cyan"] { --color-primary: #0e7490; --color-primary-hover: #155e75; --color-primary-active: #164e63; --color-primary-tint: #d0f1f8; --color-focus: #0e7490; }
+[data-accent="orange"] { --color-primary: #c2410c; --color-primary-hover: #9a3412; --color-primary-active: #7c2d12; --color-primary-tint: #ffe6d3; --color-focus: #c2410c; }
+[data-accent="rose"] { --color-primary: #be123c; --color-primary-hover: #9f1239; --color-primary-active: #881337; --color-primary-tint: #ffe0e6; --color-focus: #be123c; }
+[data-theme="dark"][data-accent="violet"] { --color-primary: #a78bfa; --color-primary-hover: #bba5fb; --color-primary-active: #cdbffc; --color-primary-tint: #2a1f55; --color-focus: #cdbffc; }
+[data-theme="dark"][data-accent="emerald"] { --color-primary: #34d399; --color-primary-hover: #5ee0b0; --color-primary-active: #86e9c4; --color-primary-tint: #0d3a30; --color-focus: #86e9c4; }
+[data-theme="dark"][data-accent="cyan"] { --color-primary: #22d3ee; --color-primary-hover: #55deef; --color-primary-active: #85e8f4; --color-primary-tint: #0a3b47; --color-focus: #85e8f4; }
+[data-theme="dark"][data-accent="orange"] { --color-primary: #fb923c; --color-primary-hover: #fca766; --color-primary-active: #fdbd8e; --color-primary-tint: #442510; --color-focus: #fdbd8e; }
+[data-theme="dark"][data-accent="rose"] { --color-primary: #fb7185; --color-primary-hover: #fc8d9c; --color-primary-active: #fda9b4; --color-primary-tint: #4a1827; --color-focus: #fda9b4; }
+[data-theme="dark"][data-accent="blue"] { --color-primary: #5b9bff; --color-primary-hover: #7bb0ff; --color-primary-active: #9cc4ff; --color-primary-tint: #13264d; --color-focus: #9cc4ff; }
 
 @media (prefers-reduced-motion: reduce) {
   :root {

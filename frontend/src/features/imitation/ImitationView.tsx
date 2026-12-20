@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { poseArm, sideFor } from "../../components/robot/three/armPose";
 import { applyEnvironment } from "../../components/robot/three/environment";
 import { buildHumanoid } from "../../components/robot/three/humanoid";
+import { immersiveStore } from "../../components/immersive/store";
+import { useStore } from "../../lib/stores/createStore";
 import { preferenceStore } from "../../lib/stores/ui";
 import { Player, REST, type Animation } from "./pose";
 
@@ -15,6 +17,7 @@ const IDLE_MS = 200; // breathing and blinking: five redraws a second is enough,
    (a movement playing, a new pose, a resize) and a little less often while a movement is being captured. */
 export default function ImitationView({ request, mirror, frozen, calm = false, ambient = true, onFailure }:
   { request: Request; mirror: boolean; frozen: boolean; calm?: boolean; ambient?: boolean; onFailure: () => void }) {
+  const immersive = useStore(immersiveStore);
   const ambientRef = useRef(ambient); // breathing and blinking, off while the camera needs the processor
   useEffect(() => { ambientRef.current = ambient; }, [ambient]);
   const dirty = useRef(true);
@@ -59,7 +62,7 @@ export default function ImitationView({ request, mirror, frozen, calm = false, a
     sun.shadow.mapSize.set(512, 512);
     Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 2.6, bottom: -0.5, near: 1, far: 12 });
     scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x8fe9df, 1.1); // a cool teal edge light from behind
+    const rim = new THREE.DirectionalLight(0x9cc4ff, 1.1); // a cool blue edge light from behind
     rim.position.set(-3, 2.5, -3);
     scene.add(rim);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.28 }));
@@ -150,7 +153,7 @@ export default function ImitationView({ request, mirror, frozen, calm = false, a
   return (
     <div ref={holder} role="img" aria-label={`3D humanoid showing ${request.animation ? request.id : "the rest pose"}`}
       data-testid="imitation-view" data-gesture={request.animation ? request.id : "rest"}
-      className="h-[clamp(18rem,calc(100vh-24rem),42rem)] w-full max-sm:h-80"
+      className={immersive ? "size-full" : "h-[clamp(18rem,calc(100vh-24rem),42rem)] w-full max-sm:h-80"}
       style={{ background: "radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--color-stage) 55%, white), var(--color-stage) 75%)" }} />
   );
 }

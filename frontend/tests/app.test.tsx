@@ -120,12 +120,40 @@ describe("application", () => {
     expect(within(dialog).getByText("Turn right")).toBeTruthy();
   });
 
-  it("changes and remembers the theme", async () => {
-    const { user } = await open("/settings", "Settings");
-    await act(() => user.click(screen.getByRole("radio", { name: "Dark" })));
+  it("starts in the midnight navy theme with the electric blue accent", async () => {
+    await open("/settings", "Settings");
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(localStorage.getItem("gestro.preferences")).toContain('"theme":"dark"');
+    expect(document.documentElement.dataset.accent).toBe("blue");
+    expect(screen.getByRole("radio", { name: /Dark/ })).toHaveProperty("checked", true);
+  });
+
+  it("changes and remembers the theme, the accent and the sidebar", async () => {
+    const { user } = await open("/settings", "Settings");
+    await act(() => user.click(screen.getByRole("radio", { name: /Light/ })));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("gestro.preferences")).toContain('"theme":"light"');
+    await act(() => user.click(screen.getByRole("radio", { name: "Violet" })));
+    expect(document.documentElement.dataset.accent).toBe("violet");
+    expect(localStorage.getItem("gestro.preferences")).toContain('"accent":"violet"');
+    await act(() => user.click(screen.getByRole("radio", { name: /Compact/ })));
+    expect(localStorage.getItem("gestro.preferences")).toContain('"sidebar":"compact"');
     await user.click(screen.getByRole("switch", { name: "Reduce motion" }));
     expect(document.documentElement.dataset.motion).toBe("reduce");
+  });
+
+  it("offers all six accent colours", async () => {
+    await open("/settings", "Settings");
+    const group = screen.getByRole("group", { name: "Accent colour" });
+    expect(within(group).getAllByRole("radio").map((r) => (r as HTMLInputElement).labels?.[0]?.textContent))
+      .toEqual(["Electric Blue", "Violet", "Emerald", "Cyan", "Orange", "Rose"]);
+  });
+
+  it("collapses the sidebar to icons and remembers it", async () => {
+    const { user } = await open("/", "Overview");
+    await user.click(screen.getByRole("button", { name: /expand sidebar/i }));
+    expect(localStorage.getItem("gestro.preferences")).toContain('"sidebar":"expanded"');
+    await user.click(screen.getByRole("button", { name: /collapse sidebar/i }));
+    expect(localStorage.getItem("gestro.preferences")).toContain('"sidebar":"compact"');
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link")).toHaveLength(6);
   });
 });

@@ -55,7 +55,7 @@ export default function HeroRobot({ request, onFailure }: { request: HeroRequest
     key.shadow.mapSize.set(512, 512);
     Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.6, bottom: -0.5, near: 1, far: 12 });
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7fe8dc, 1.4);
+    const rim = new THREE.DirectionalLight(0x9cc4ff, 1.4);
     rim.position.set(-3, 2.6, -3);
     scene.add(rim);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.22 }));

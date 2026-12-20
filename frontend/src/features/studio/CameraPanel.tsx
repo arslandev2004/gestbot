@@ -1,4 +1,5 @@
 import { CameraOff, Pause, Play, Square } from "lucide-react";
+import { immersiveStore } from "../../components/immersive/store";
 import { HandDrawing } from "../../components/hand/HandDrawing";
 import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
@@ -10,7 +11,7 @@ import { useStore } from "../../lib/stores/createStore";
 import { predictionStore, sessionStore } from "../../lib/stores/stores";
 import { announce, preferenceStore } from "../../lib/stores/ui";
 
-function Preview() {
+export function SimulatedPreview() {
   const session = useStore(sessionStore);
   const predictions = useStore(predictionStore);
   const skeleton = useStore(preferenceStore, (p) => p.skeleton);
@@ -45,10 +46,11 @@ export function CameraPanel() {
   const session = useStore(sessionStore);
   const predictions = useStore(predictionStore);
   const count = predictions.filter((p) => p.label !== null).length;
+  const immersive = useStore(immersiveStore);
   return (
     <Panel title="Camera" aside={<StatusBadge tone="off">Camera not connected</StatusBadge>} flush>
       <div className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden bg-well text-on-well">
-        <Preview />
+        {!immersive && <SimulatedPreview />}
       </div>
       <dl className="grid grid-cols-3 gap-2 px-4 py-3 text-sm">
         <div><dt className="text-muted">Hand detection</dt>

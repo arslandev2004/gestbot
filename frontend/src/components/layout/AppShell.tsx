@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
-import { Menu, Moon, Play, RefreshCw, Sun, Video, X } from "lucide-react";
+import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Play, RefreshCw, Sun, Video, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import type { RouteHandle } from "../../app/router";
@@ -16,14 +16,17 @@ import { StopButton } from "../robot/StopControls";
 import { useRobotActions } from "../robot/useRobotActions";
 import { Button } from "../ui/Button";
 import { StatusBadge } from "../ui/StatusBadge";
+import { Tooltip } from "../ui/Tooltip";
+import { cx } from "../../lib/format";
+import { preferenceStore, setPreference } from "../../lib/stores/ui";
 import { Logo } from "./Logo";
 import { Navigation } from "./Navigation";
 import { useAppearance } from "./useAppearance";
 import { useMediaQuery } from "./useMediaQuery";
 
-const Brand = ({ rail }: { rail?: boolean }) => (
+const Brand = ({ compact }: { compact?: boolean }) => (
   <p className="flex items-center gap-2 px-3 pb-4 text-lg font-semibold">
-    <Logo /><span className={rail ? "sr-only xl:not-sr-only" : undefined}>Gestro</span>
+    <Logo /><span className={cx("overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200", compact ? "max-w-0 opacity-0" : "max-w-32 opacity-100")}>Gestro</span>
   </p>
 );
 
@@ -81,6 +84,8 @@ export function AppShell() {
   const session = useStore(sessionStore);
   const live = useStore(linkStore, isLive);
   const wide = useMediaQuery("(min-width: 1280px)");
+  const sidebar = useStore(preferenceStore, (p) => p.sidebar);
+  const compact = sidebar === "compact" || (sidebar === "auto" && !wide); // below 1024 px the sidebar is a menu instead
   const [menuOpen, setMenuOpen] = useState(false);
   const connection = useAutoConnect();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -110,11 +115,22 @@ export function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-500 focus:rounded-md focus:bg-surface focus:p-3">
         Skip to content
       </a>
-      <div className="min-h-screen lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]">
-        <aside aria-label="Sidebar" className="hidden border-r border-line bg-surface lg:block">
-          <div className="sticky top-0 px-2 py-4">
-            <Brand rail />
-            <Navigation rail wide={wide} />
+      <div className="min-h-screen transition-[grid-template-columns] duration-200 ease-out lg:grid lg:grid-cols-[var(--sidebar)_minmax(0,1fr)]"
+        style={{ "--sidebar": compact ? "4.5rem" : "14.5rem" } as React.CSSProperties}>
+        <aside aria-label="Sidebar" data-compact={compact} className="hidden border-r border-line bg-surface lg:block">
+          <div className="sticky top-0 flex h-screen flex-col overflow-x-hidden overflow-y-auto px-2 py-4">
+            <Brand compact={compact} />
+            <Navigation compact={compact} />
+            <div className="mt-auto pt-3">
+              <Tooltip text={compact ? "Expand sidebar" : "Collapse sidebar"} disabled={!compact}>
+                <button type="button" onClick={() => setPreference("sidebar", compact ? "expanded" : "compact")}
+                  aria-label={compact ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!compact}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-muted transition-colors hover:bg-sunken hover:text-text">
+                  {compact ? <PanelLeftOpen className="size-5 shrink-0" aria-hidden /> : <PanelLeftClose className="size-5 shrink-0" aria-hidden />}
+                  <span aria-hidden className={cx("overflow-hidden whitespace-nowrap text-sm transition-[max-width,opacity] duration-200", compact ? "max-w-0 opacity-0" : "max-w-32 opacity-100")}>Collapse</span>
+                </button>
+              </Tooltip>
+            </div>
           </div>
         </aside>
 

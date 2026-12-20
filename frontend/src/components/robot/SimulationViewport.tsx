@@ -1,5 +1,6 @@
 /* The 3D neighborhood where the browser can draw it; otherwise the flat floor. */
 import { lazy, Suspense, useCallback, useState } from "react";
+import { immersiveStore } from "../immersive/store";
 import { useStore } from "../../lib/stores/createStore";
 import { robotStore } from "../../lib/stores/stores";
 import { DeliveryStage } from "./DeliveryStage";
@@ -13,16 +14,15 @@ const supported = () => typeof window !== "undefined" && "WebGL2RenderingContext
 export function SimulationViewport() {
   const [three, setThree] = useState(supported);
   const fail = useCallback(() => setThree(false), []);
-  if (!three) return <DeliveryStage className="bg-stage" />;
+  const immersive = useStore(immersiveStore);
+  if (!three) return <DeliveryStage className={immersive ? "h-full bg-stage" : "bg-stage"} />;
   return (
-    <>
+    <div className={immersive ? "h-full" : undefined}>
       <Suspense fallback={<p className="grid h-72 place-items-center text-muted">Building the neighborhood…</p>}>
         <Neighborhood3D onFailure={fail} />
       </Suspense>
-      <MissionStrip />
-      <RobotLine />
-      <ReleaseNotice />
-    </>
+      {!immersive && <><MissionStrip /><RobotLine /><ReleaseNotice /></>}
+    </div>
   );
 }
 

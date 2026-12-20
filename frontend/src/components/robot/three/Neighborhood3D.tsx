@@ -1,6 +1,8 @@
 /* The 3D view. It draws what the robot store says (backend or simulator) with its own animation loop, so it does
    not depend on camera inference or React renders. It holds no rules. */
 import { useEffect, useRef, useState } from "react";
+import { immersiveStore } from "../../immersive/store";
+import { cx } from "../../../lib/format";
 import * as THREE from "three";
 import { MOVE_MS, ROTATE_MS } from "../../../lib/mock/robotMachine";
 import { useStore } from "../../../lib/stores/createStore";
@@ -29,6 +31,7 @@ export default function Neighborhood3D({ onFailure }: { onFailure: () => void })
   const { words } = useRobotPose();
   const position = useStore(robotStore, (r) => r.position);
   const heading = useStore(robotStore, (r) => r.heading);
+  const immersive = useStore(immersiveStore);
 
   useEffect(() => {
     const host = holder.current;
@@ -88,7 +91,7 @@ export default function Neighborhood3D({ onFailure }: { onFailure: () => void })
       const r = robotStore.get();
       const level = Math.max(0, Math.min(2, (r.speed ?? 2) - 1));
       motion.set(r, { moveMs: MOVE_MS[level] ?? 750, rotateMs: ROTATE_MS[level] ?? 650, reduce: reduced() });
-      robot.lamp(LAMP[r.state] ?? 0x35d0c1);
+      robot.lamp(LAMP[r.state] ?? 0x4c8dff);
       town.update(r.mission);
     };
     sync();
@@ -174,19 +177,21 @@ export default function Neighborhood3D({ onFailure }: { onFailure: () => void })
   }, [onFailure]);
 
   return (
-    <div className="relative" data-testid="delivery-stage">
-      <MissionBanner />
-      <MissionSummary />
+    <div className={cx("relative", immersive && "h-full")} data-testid="delivery-stage">
+      <div className={immersive ? "pointer-events-none relative z-10 mx-auto max-w-2xl px-3 pt-16 [&>*]:pointer-events-auto" : undefined}>
+        <MissionBanner />
+        <MissionSummary />
+      </div>
       <div ref={holder} role="img" data-testid="viewport-3d"
         aria-label={`3D neighborhood. Robot at column ${position.x}, row ${position.y}, facing ${heading}. ${words}.`}
-        className="h-[min(68vh,40rem)] min-h-64 w-full max-sm:h-72" />
-      <div className="absolute bottom-3 left-3 flex gap-1.5 whitespace-nowrap text-sm max-sm:bottom-1 max-sm:left-1" role="group" aria-label="Camera view">
+        className={immersive ? "absolute inset-0 size-full" : "h-[min(68vh,40rem)] min-h-64 w-full max-sm:h-72"} />
+      <div className={cx("absolute left-3 flex gap-1.5 whitespace-nowrap text-sm max-sm:left-1", immersive ? "top-16 max-sm:top-14" : "bottom-3 max-sm:bottom-1")} role="group" aria-label="Camera view">
         <Button aria-pressed={!follow} onClick={() => setFollow(false)}>Map</Button>
         <Button aria-pressed={follow} onClick={() => setFollow(true)}>Follow</Button>
         <Button className="min-w-11 px-0" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.7, z / 1.2))}>−</Button>
         <Button className="min-w-11 px-0" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.8, z * 1.2))}>+</Button>
       </div>
-      <div className="absolute bottom-3 right-3 max-md:hidden"><StopButton /></div>{/* phones have it in the bottom bar */}
+      {!immersive && <div className="absolute bottom-3 right-3 max-md:hidden"><StopButton /></div>}{/* phones have it in the bottom bar; immersive mode has its own */}
     </div>
   );
 }
