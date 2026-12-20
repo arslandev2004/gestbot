@@ -272,10 +272,15 @@ class CameraSessionService:
             last_timestamp = max(int((now - started) * 1000), last_timestamp + 1)
             # ASL context: once its worker is ready Holistic replaces the hand detector, never both. While the
             # worker starts (about 10 s) the hand pipeline keeps the camera and the preview alive.
-            asl_hands = self.asl.process(frame, captured * 1000.0) if self.asl.wanted else self.asl.idle()
+            asl_on = self.asl.wanted
+            asl_hands = self.asl.process(frame, captured * 1000.0) if asl_on else self.asl.idle()
             asl_mode = asl_hands is not None
             if asl_mode:
                 hands = asl_hands
+            elif asl_on:
+                # ASL is switched on but its worker is still starting (or just failed): the hand-gesture models stay
+                # paused. Only ASL signs may be recognised in the ASL context, never a pose or a movement.
+                hands = []
             else:
                 detect_start = time.perf_counter()
                 try:

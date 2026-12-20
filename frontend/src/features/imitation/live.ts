@@ -16,7 +16,8 @@ const INTERRUPT_MS = 600;
 /* A recorded "hold" class and the static pose that already shows it. */
 const SAME_AS_HELD: Record<string, string> = { class_13: "one", class_14: "peace", class_15: "three", class_24: "like", class_25: "ok" };
 
-export type Mode = "static" | "dynamic" | "both";
+/* "asl": only recognised ASL signs may move the humanoid; poses and movements from the other two models are ignored. */
+export type Mode = "static" | "dynamic" | "both" | "asl";
 export type Status = "slow" | "waiting" | "copying" | "playing" | "neutral" | "uncertain" | "conflict" | "unsupported";
 export interface Shown { id: string; source: "static" | "dynamic" | "asl"; confidence: number | null }
 export interface LiveView { shown: Shown | null; serial: number; status: Status; detail: string }
@@ -79,7 +80,7 @@ export class LiveImitation {
       this.slow = quality.ok === false;
     }
     if (seq === undefined) return;
-    if (this.mode === "static") { // movements are not wanted: only keep our place in the sequence
+    if (this.mode === "static" || this.mode === "asl") { // movements are not wanted: only keep our place in the sequence
       this.lastSeq = this.lastSeq === null || seq < this.lastSeq ? seq : Math.max(seq, this.lastSeq);
       return;
     }
@@ -147,7 +148,7 @@ export class LiveImitation {
 
   tick(now: number): LiveView {
     this.lastNow = now;
-    let seen: Seen = now - this.predictionsAt > STALE_MS ? { kind: "none" } : read(this.predictions);
+    let seen: Seen = this.mode === "asl" || now - this.predictionsAt > STALE_MS ? { kind: "none" } : read(this.predictions);
     const key = seen.kind === "gesture" ? seen.label : seen.kind;
     if (key !== this.key) {
       this.key = key;
@@ -166,7 +167,9 @@ export class LiveImitation {
       } else if (seen.kind !== "none") this.openAtStart = false;
     }
     if (now >= this.playingUntil) {
-      if (seen.kind === "gesture" && this.mode === "dynamic") {
+      if (this.mode === "asl") { // signs only: a pose or movement is never copied, and a finished sign returns to rest
+        if (this.shown) this.show(null);
+      } else if (seen.kind === "gesture" && this.mode === "dynamic") {
         if (this.shown?.source === "dynamic" || this.shown?.source === "static") this.show(null); // only movements here
       } else if (seen.kind === "gesture") {
         if (held >= STABLE_MS) {
@@ -196,6 +199,7 @@ export class LiveImitation {
     const base = { shown: this.shown, serial: this.serial };
     if (now < this.playingUntil) return { ...base, status: "playing", detail: "Playing the recognised movement once" };
     if (this.notice && now < this.notice.until) return { ...base, status: this.notice.status, detail: this.notice.detail };
+    if (this.mode === "asl") return { ...base, status: "waiting", detail: "Sign an ASL word to the camera" };
     if (this.coach && this.mode !== "static" && (this.mode === "dynamic" || !this.shown)) {
       return { ...base, status: "uncertain", detail: this.coach };
     }

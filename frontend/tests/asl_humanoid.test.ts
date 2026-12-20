@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ASL_ENTRIES, ASL_UNANIMATED } from "../src/features/imitation/aslAnimations";
 import { LiveImitation } from "../src/features/imitation/live";
 import { findAsl, findEntry } from "../src/features/imitation/registry";
+import { ASL_CANDIDATES } from "../src/features/academy/aslVocabulary";
 import { fromAsl } from "../src/lib/recognition/unified";
 import type { AslResult } from "../src/types/api";
 
@@ -19,10 +20,13 @@ describe("ASL animations", () => {
       expect(e.animation?.keys.length).toBeGreaterThan(1);
     }
   });
-  it("leave out signs with no usable written reference", () => {
-    expect(findAsl("no")).toBeUndefined();
-    expect(findAsl("food")).toBeUndefined();
-    expect(Object.keys(ASL_UNANIMATED)).toEqual(expect.arrayContaining(["no", "food"]));
+  it("cover every one of the 15 test words, so the humanoid can perform whatever is recognised", () => {
+    for (const id of Object.keys(ASL_CANDIDATES)) {
+      const entry = findAsl(id);
+      expect(entry?.animation?.keys.length, id).toBeGreaterThan(1);
+      expect(entry?.animation?.ms, id).toBeGreaterThan(0);
+    }
+    expect(Object.keys(ASL_UNANIMATED)).toEqual([]);
   });
 });
 
@@ -35,7 +39,7 @@ describe("live controller with ASL", () => {
   });
   it("says so for a recognised word without an animation, and shows nothing", () => {
     const c = new LiveImitation();
-    c.onAsl(result("food"), 1, 1000);
+    c.onAsl(result("zebra"), 1, 1000);
     const view = c.tick(1100);
     expect(view.shown).toBeNull();
     expect(view.detail).toMatch(/no animation/i);
@@ -71,16 +75,42 @@ describe("camera guidance in the ASL context", () => {
   const runtime = (o: Partial<AslRuntime>) => ({ active: true, state: "ready", phase: "waiting", last: null, segments: 0, ...o }) as AslRuntime;
   it("tells the person what to do at each phase", () => {
     expect(deriveAslOverlay(null, 0, 0)).toBeNull();
-    expect(deriveAslOverlay(runtime({ state: "starting" }), 0, 0)?.detail).toMatch(/Starting/);
-    expect(deriveAslOverlay(runtime({}), 0, 0)).toMatchObject({ title: "ASL ready", detail: "Raise your hand and sign" });
-    expect(deriveAslOverlay(runtime({ phase: "signing" }), 0, 0)?.detail).toMatch(/Lower your hands/);
-    expect(deriveAslOverlay(runtime({ phase: "deciding" }), 0, 0)?.title).toMatch(/Working out/);
+    expect(deriveAslOverlay(runtime({ state: "starting" }), 0, 0)?.detail).toMatch(/Loading/);
+    expect(deriveAslOverlay(runtime({}), 0, 0)).toMatchObject({ title: "", detail: "Raise your hand and sign one word" });
+    expect(deriveAslOverlay(runtime({ phase: "signing" }), 0, 0)?.detail).toMatch(/lower your hands/i);
+    expect(deriveAslOverlay(runtime({ phase: "deciding" }), 0, 0)?.detail).toMatch(/Working out/);
   });
   it("shows the word, or why it was not accepted, for a few seconds", () => {
     const last = { status: "accepted", id: "water", confidence: 0.82 } as never;
-    expect(deriveAslOverlay(runtime({ last }), 1000, 2000)).toMatchObject({ tone: "ok", detail: "water · 82%" });
-    expect(deriveAslOverlay(runtime({ last }), 1000, 9000)?.title).toBe("ASL ready");
+    expect(deriveAslOverlay(runtime({ last }), 1000, 2000)).toMatchObject({ tone: "ok", detail: "Heard: Water · 82%" });
+    expect(deriveAslOverlay(runtime({ last }), 1000, 9000)?.detail).toBe("Raise your hand and sign one word");
     const short = { status: "rejected", reason: "too_short" } as never;
-    expect(deriveAslOverlay(runtime({ last: short }), 1000, 2000)?.detail).toMatch(/longer/);
+    expect(deriveAslOverlay(runtime({ last: short }), 1000, 2000)?.detail).toMatch(/Too short/);
+  });
+});
+
+describe("ASL-only mode", () => {
+  const pose = (label: string) => [{ prediction_id: "x", timestamp: "", status: "recognized", label, score: 0.95, handedness: null,
+    hand_id: 0, accepted: true, rejection_reason: null }] as import("../src/types/api").Prediction[];
+
+  it("never copies a static pose", () => {
+    const c = new LiveImitation();
+    c.setMode("asl");
+    for (let t = 1000; t <= 3000; t += 100) { c.onPredictions(pose("fist"), t); expect(c.tick(t).shown).toBeNull(); }
+    expect(c.tick(3000).detail).toMatch(/ASL/);
+  });
+  it("never plays a movement", () => {
+    const c = new LiveImitation();
+    c.setMode("asl");
+    c.onDynamic({ state: "accepted", label: "class_13", confidence: 0.9, result_seq: 1, age_s: 0 } as never, 1000);
+    c.onDynamic({ state: "accepted", label: "class_13", confidence: 0.9, result_seq: 2, age_s: 0 } as never, 1100);
+    expect(c.tick(1200).shown).toBeNull();
+  });
+  it("still plays an accepted ASL word, and a pose cannot cut it short", () => {
+    const c = new LiveImitation();
+    c.setMode("asl");
+    c.onAsl(result("thankyou"), 1, 1000);
+    expect(c.tick(1100).shown).toMatchObject({ id: "thankyou", source: "asl" });
+    for (let t = 1100; t < 1900; t += 100) { c.onPredictions(pose("stop"), t); expect(c.tick(t).shown?.source).toBe("asl"); }
   });
 });

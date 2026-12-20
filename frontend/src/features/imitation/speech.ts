@@ -11,10 +11,17 @@ export const speakStore = createStore<boolean>(load());
 speakStore.subscribe(() => { try { localStorage.setItem(KEY, speakStore.get() ? "on" : "off"); } catch { /* private mode */ } });
 export const canSpeak = supported;
 
+const REPEAT_MS = 1500; // the same word again this soon is the same gesture, not a new one: said once
+let lastSpoken: { text: string; at: number } | null = null;
+
 export function speak(text: string): void {
   if (!supported() || !speakStore.get() || !text) return;
+  const now = Date.now();
+  if (lastSpoken && lastSpoken.text === text && now - lastSpoken.at < REPEAT_MS) return;
+  lastSpoken = { text, at: now };
   const synth = window.speechSynthesis;
-  synth.cancel(); // the newest gesture wins; never a queue of old words
+  if (synth.speaking || synth.pending) synth.cancel(); // the newest gesture wins; never a queue of old words
+  if (synth.paused) synth.resume(); // some browsers stay paused after a cancel
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
   utterance.voice = voices.find((v) => v.localService) ?? voices[0] ?? null;
@@ -23,5 +30,6 @@ export function speak(text: string): void {
 }
 
 export function silence(): void {
+  lastSpoken = null;
   if (supported()) window.speechSynthesis.cancel();
 }

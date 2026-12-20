@@ -64,14 +64,43 @@ const bye = sign("bye", "Bye", 1600,
   keys([0, wave(0, 0)], [0.2, wave(0, 0, 0.55)], [0.4, wave(0, 0, 0)], [0.6, wave(0, 0, 0.55)], [0.8, wave(0, 0, 0)], [1, wave(0, 0)]),
   "Lifeprint: wave by bending the large knuckles or at the wrist. Shown as a knuckle wave.");
 
-export const ASL_ENTRIES: readonly Entry[] = [hello, bye, thanks, please, yes, water, wait, happy];
-/* Candidates with no animation, and why: written down so the gap is visible, not hidden. */
-export const ASL_UNANIMATED: Record<string, string> = {
-  no: "Lifeprint's text gives no handshape, so none is invented.",
-  food: "Lifeprint's page has no written description of the sign (pictures only).",
-  go: "Not part of the requested animation set.",
-  sad: "Not part of the requested animation set.",
-  sleep: "Not part of the requested animation set.",
-  open: "Not part of the requested animation set.",
-  close: "Not part of the requested animation set.",
-};
+/* The seven remaining test words. Lifeprint's written page gives no usable description for No and Food, so these seven
+   follow the standard dictionary form of each sign instead, are labelled that way, and are approximate like the rest:
+   one hand, no face, no second hand. They exist so the humanoid performs every word the person can test. */
+const NOTE = "Standard dictionary form of the sign, not checked against Lifeprint text. One hand, no face: approximate.";
+const bunched = { curl: [0.65, 0.65, 0.7, 0.7] as [number, number, number, number], spread: 0, thumbOut: 0.25, thumbCurl: 0.55 };
+
+/* No: index and middle finger close against the thumb, like a beak, twice. */
+const beakOpen = pose(S.two, { x: -0.1, y: 0.04, z: 0.04 });
+const beakShut = pose({ ...S.two, curl: [0.55, 0.55, 1, 1], thumbOut: 0.4, thumbCurl: 0.35 }, { x: -0.1, y: 0.04, z: 0.04 });
+const no = sign("no", "No", 1000, keys([0, beakOpen], [0.25, beakShut], [0.5, beakOpen], [0.75, beakShut], [1, beakShut]), NOTE);
+
+/* Food: the fingertips gathered to the thumb, tapped to the mouth twice. */
+const food = sign("food", "Food", 1200,
+  keys([0, pose(bunched, { ...FACE, y: 0.18, z: -0.08 })], [0.25, pose(bunched, FACE)], [0.5, pose(bunched, { ...FACE, y: 0.18, z: -0.08 })],
+    [0.75, pose(bunched, FACE)], [1, pose(bunched, FACE)]), NOTE);
+
+/* Go: the index finger points in, then sweeps forward and away from the body. */
+const go = sign("go", "Go", 1000,
+  keys([0, pose(S.one, { x: -0.12, y: 0.02, z: -0.04, roll: 45 })], [1, pose(S.one, { x: 0.12, y: 0.06, z: 0.24, pitch: 60, roll: -25 })]), NOTE);
+
+/* Sad: open hand in front of the face, palm in, drawn slowly down with the fingers softening. */
+const sad = sign("sad", "Sad", 1500,
+  keys([0, pose({ ...S.open, curl: [0.1, 0.1, 0.1, 0.1] }, { ...FACE, y: 0.3, turn: 180 })],
+    [1, pose({ ...S.open, curl: [0.35, 0.35, 0.4, 0.4] }, { x: -0.26, y: -0.08, z: -0.1, turn: 180 })]), NOTE);
+
+/* Sleep: open hand at the face, drawn down while the fingers close together. */
+const sleep = sign("sleep", "Sleep", 1400,
+  keys([0, pose(S.open, { ...FACE, y: 0.3, turn: 180 })], [1, pose(bunched, { x: -0.26, y: 0.1, z: -0.1, turn: 180 })]), NOTE);
+
+/* Open: flat hands touching, palm out, swing apart like doors. One hand shown. */
+const open = sign("open", "Open", 1000,
+  keys([0, pose(S.flat, { x: -0.02, y: 0.05, z: 0.05 })], [1, pose(S.flat, { x: 0.2, y: 0.05, z: 0.05, yaw: 65 })]), NOTE);
+
+/* Close: the reverse of Open: from apart to together. */
+const close = sign("close", "Close", 1000,
+  keys([0, pose(S.flat, { x: 0.2, y: 0.05, z: 0.05, yaw: 65 })], [1, pose(S.flat, { x: -0.02, y: 0.05, z: 0.05 })]), NOTE);
+
+export const ASL_ENTRIES: readonly Entry[] = [hello, bye, thanks, please, yes, no, wait, go, water, food, happy, sad, sleep, open, close];
+/* Words the person can test that still have no animation: none. (Kept so a gap is written down, not hidden.) */
+export const ASL_UNANIMATED: Record<string, string> = {};

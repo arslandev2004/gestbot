@@ -16,6 +16,7 @@ import { speak } from "../imitation/speech";
 import { CameraButtons, Preview, useSession, Waiting } from "../studio/Live";
 import { ASL_HOWTO, aslWords, setAsl, setAslTarget } from "./asl";
 import { ASL_CANDIDATES } from "./aslVocabulary";
+import { aslPageOpen, useAslGuidance } from "./useAslGuidance";
 
 type Tally = Record<string, { correct: number; wrong: number; rejected: number }>;
 type Heard = { key: number; id: string; confidence: number | null; at: string; count: number; stamp: number };
@@ -45,6 +46,11 @@ export function AslTest({ running }: { running: boolean }) {
   const targetRef = useRef<string | null>(null);
   const seen = useRef<number>(aslStore.get()?.segments ?? 0);
   const keyRef = useRef(0);
+
+  const guidance = useAslGuidance(running);
+  useEffect(() => { aslPageOpen.set(true); return () => aslPageOpen.set(false); }, []); // the camera caption then always speaks about ASL
+  /* "Try again": switch the engine off and on, which starts a fresh worker. */
+  const retry = () => { void setAsl(false).then(() => setAsl(true)); };
 
   useEffect(() => {
     if (!running) return undefined;
@@ -86,16 +92,11 @@ export function AslTest({ running }: { running: boolean }) {
   const pick = (id: string) => { const next = target === id ? null : id; targetRef.current = next; setTarget(next); void setAslTarget(next); };
   const word = target ? aslWords().find((w) => w.id === target) : undefined;
   const last = runtime?.last ?? null;
-  const on = runtime?.active === true;
-  const ready = on && runtime?.state === "ready";
-  const phase = ready ? runtime?.phase : undefined;
-  const moment: Moment = !running ? "off" : runtime?.state === "error" ? "error" : !ready ? "starting"
-    : phase === "signing" || phase === "deciding" ? "detecting" : fresh && last ? (last.status === "accepted" ? "recognized" : "uncertain") : "waiting";
-  const guide = moment === "off" ? "Press Start camera." : moment === "error" ? `ASL stopped: ${runtime?.error ?? "unknown error"}`
-    : moment === "starting" ? "Starting the ASL worker (about 10 seconds)…"
-      : moment === "detecting" ? (phase === "deciding" ? "Working out the word…" : "Signing… lower your hands when you finish.")
-        : moment === "uncertain" ? (last?.reason === "too_short" ? "Too short: sign for about a second." : last?.reason === "low_confidence" ? "The model was not sure. Try again, a little slower." : "Not accepted. Try again.")
-          : moment === "recognized" ? "Lower your hands, then sign the next one." : "Raise your hand(s), sign once, then lower them.";
+  const stage = guidance.stage;
+  const moment: Moment = !running ? "off" : stage === "error" ? "error" : stage === "switching" || stage === "starting" ? "starting"
+    : stage === "signing" || stage === "deciding" ? "detecting" : fresh && last ? (last.status === "accepted" ? "recognized" : "uncertain") : "waiting";
+  /* One line, from the shared guidance: what to do right now (a reason and next step when a sign was not accepted). */
+  const guide = stage === "retry" ? guidance.caption : stage === "starting" || stage === "switching" ? guidance.caption : guidance.instruction;
   const headline = moment === "recognized" ? nameOf(last?.id) : null;
   const rows = CANDIDATES.filter((id) => tally[id]);
   const sum = rows.reduce((t, id) => { const r = tally[id] as Tally[string]; return { c: t.c + r.correct, w: t.w + r.wrong, r: t.r + r.rejected }; }, { c: 0, w: 0, r: 0 });
@@ -114,7 +115,8 @@ export function AslTest({ running }: { running: boolean }) {
             <Preview running={running} />
             <span className={cx("absolute top-3 left-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold backdrop-blur-sm transition-colors duration-300", m.tone)}
               data-testid="asl-moment" data-moment={moment}>
-              <span aria-hidden className={cx("size-2 rounded-full bg-current", moment === "detecting" && "animate-pulse")} />{m.label}
+              <span aria-hidden className={cx("size-2 rounded-full bg-current", (moment === "detecting" || guidance.busy) && "animate-pulse")} />{m.label}
+              {guidance.chip && <span className="rounded bg-black/25 px-1.5 text-xs tabular-nums" data-testid="asl-timer">{guidance.chip}</span>}
             </span>
             {/* The word, large, with room reserved so nothing jumps when it changes. */}
             <div role="status" aria-live="polite" data-testid="asl-result" className="pointer-events-none absolute inset-x-0 bottom-0 grid min-h-28 content-end gap-1 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-5 pt-10 pb-4 text-white">
@@ -127,6 +129,14 @@ export function AslTest({ running }: { running: boolean }) {
                 </p>
               ) : <p data-testid="asl-state" className="text-lg text-white/90">{guide}</p>}
               {headline && <p className="text-xs text-white/70" data-testid="asl-state">{guide}</p>}
+              {guidance.hint && <p className="text-xs text-warning" data-testid="asl-hint">{guidance.hint}</p>}
+              {guidance.canRetry && (
+                <div className="pointer-events-auto mt-1 flex flex-wrap items-center gap-3">
+                  <Button variant="primary" className="min-h-9 px-3 text-sm" onClick={retry}>Try again</Button>
+                  {guidance.technical && <details className="min-w-0 text-xs text-white/70"><summary className="cursor-pointer">Technical details</summary>
+                    <code className="block max-h-16 overflow-auto break-words whitespace-pre-wrap">{guidance.technical}</code></details>}
+                </div>
+              )}
               {last && last.top.length > 0 && moment !== "off" && <p className="truncate text-xs text-white/60">Closest: {last.top.map((t) => `${nameOf(t.id)} ${Math.round(t.confidence * 100)}%`).join(" · ")}</p>}
             </div>
             <div className="absolute top-3 right-14 [[data-immersive=true]_&]:hidden"><CameraButtons className="min-h-9 px-3 text-sm" /></div>

@@ -99,7 +99,8 @@ export function ImitationWorkspace({ fixed, header }: { fixed?: Activity; header
   const [params, setParams] = useSearchParams();
   const activity = fixed ?? (ACTIVITIES.find((a) => a.id === params.get("activity"))?.id ?? "live") as Activity;
   const [mode, setMode] = useState<Mode>("both");
-  const { view, reset, controller } = useLiveImitation(mode);
+  /* In the ASL activity only ASL signs may move the humanoid, never a pose or a movement. */
+  const { view, reset, controller } = useLiveImitation(activity === "asl" ? "asl" : mode);
   const [override, setOverride] = useState<{ id: string | null; nonce: number; once: boolean } | null>(null);
   const [target, setTarget] = useState<Entry | null>(null);
   const [mirror, setMirror] = useState(true);
@@ -124,6 +125,7 @@ export function ImitationWorkspace({ fixed, header }: { fixed?: Activity; header
     if (id === "live") { setOverride(null); reset(); return; }
     nonce.current += 1;
     setOverride({ id, nonce: -nonce.current, once: true });
+    if (id) speak(findAny(id)?.name ?? id); // a replayed gesture is announced once, as a live one is
   }, [reset]);
   const toLive = () => { setOverride(null); reset(); };
   const practise = useCallback((entry: Entry) => { setOverride(null); setTarget(entry); setMode(entry.source === "dynamic" ? "dynamic" : "static"); }, []);

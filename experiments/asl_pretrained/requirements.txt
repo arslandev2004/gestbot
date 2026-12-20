@@ -1,6 +1,9 @@
 # Isolated environment for experiments/asl_pretrained only (Python 3.11). Gestro's own .venv is not touched.
+# mediapipe 0.10.21 is the last line that still ships the legacy Holistic ("solutions") API the model needs, and it
+# needs numpy<2. Recent opencv-python wheels need numpy 2, so OpenCV is pinned (the contrib build is what mediapipe
+# depends on); without this pin pip backtracks through dozens of versions for many minutes.
 numpy<2
-opencv-python
+opencv-contrib-python==4.11.0.86
 mediapipe==0.10.21
 ai-edge-litert
 psutil

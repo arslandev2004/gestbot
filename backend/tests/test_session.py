@@ -291,3 +291,28 @@ def test_the_built_web_app_is_served_without_hiding_the_api(tmp_path):
         assert client.get("/assets/app.js").text == "1"
         assert client.get("/api/v1/nothing").status_code == 404
         assert client.get("/", headers={"host": "evil.example"}).status_code == 403
+
+
+def test_asl_context_never_runs_the_hand_gesture_models():
+    """While ASL is switched on, no pose or movement may be recognised, not even while its worker is still starting."""
+    devices = Devices()
+    recognizer = FakeRecognizer([FakeResult(label="fist", status="gesture")])
+    release = threading.Event()
+
+    def slow_worker():  # an ASL worker that takes its time to start
+        release.wait(10)
+        raise RuntimeError("stand-in worker never becomes ready")
+
+    with make_client(model=ModelService(lambda: recognizer)) as client:
+        session = use(client, devices)
+        session.asl._factory = slow_worker
+        client.post(f"{BASE}/asl/activate")
+        start(client)
+        try:
+            wait_for(lambda: state(client) == "running")
+            time.sleep(0.5)  # many frames go by while the ASL worker is "starting"
+            assert recognizer.calls == 0, "a hand-gesture model ran in the ASL context"
+            assert devices.timestamps == [], "the hand detector ran in the ASL context"
+        finally:
+            release.set()
+            stop(client)
